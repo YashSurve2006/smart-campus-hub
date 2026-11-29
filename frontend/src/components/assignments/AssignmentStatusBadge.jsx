@@ -1,11 +1,9 @@
-import { clsx } from 'clsx';
-
 const STATUS_CONFIG = {
-  draft: { label: 'Draft', classes: 'bg-slate-500/10 text-slate-600 dark:text-slate-400' },
-  published: { label: 'Published', classes: 'bg-amber-500/10 text-amber-700 dark:text-amber-300' },
-  active: { label: 'Active', classes: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' },
-  expired: { label: 'Expired', classes: 'bg-rose-500/10 text-rose-700 dark:text-rose-300' },
-  closed: { label: 'Closed', classes: 'bg-slate-600/10 text-slate-700 dark:text-slate-300' },
+  draft: { label: 'Draft', classes: 'border-[#CBD5E1] bg-[#F1F5F9] text-[#475569]' },
+  published: { label: 'Published', classes: 'border-[#F0D9A8] bg-[#FDF6E9] text-[#9A6B16]' },
+  active: { label: 'Active', classes: 'border-[#B7DFCC] bg-[#EBF5F0] text-[#27845D]' },
+  expired: { label: 'Expired', classes: 'border-[#EBBDBD] bg-[#FBEFEF] text-[#C74646]' },
+  closed: { label: 'Closed', classes: 'border-[#CBD5E1] bg-[#F8FAFC] text-[#64748B]' },
 };
 
 export function AssignmentStatusBadge({ status }) {
@@ -13,10 +11,7 @@ export function AssignmentStatusBadge({ status }) {
 
   return (
     <span
-      className={clsx(
-        'rounded-full px-2 py-0.5 text-[10px] font-bold uppercase',
-        config.classes
-      )}
+      className={`inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide ${config.classes}`}
     >
       {config.label}
     </span>

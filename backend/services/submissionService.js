@@ -36,7 +36,6 @@ function calculateSubmissionStatus(dueDate, submittedAt) {
 }
 
 export async function submitAssignment(assignmentId, userId, files) {
-    console.log('submitAssignment called with files:', files);
     const student = await getStudentByUserId(userId);
     if (!student) throw new AppError('Student profile not found', 403);
 

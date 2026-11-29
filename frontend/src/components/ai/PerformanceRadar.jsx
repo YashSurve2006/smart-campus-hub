@@ -1,10 +1,3 @@
-/**
- * PerformanceRadar — Enhanced dark-neon radar chart wrapper.
- * Uses Recharts RadarChart with dark theme, animated entrance,
- * and custom tooltip.
- */
-
-import { motion } from 'framer-motion';
 import {
   RadarChart,
   PolarGrid,
@@ -19,10 +12,10 @@ import {
 function CustomTooltip({ active, payload }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-xl border border-white/10 bg-slate-900/95 p-2.5 text-xs shadow-2xl backdrop-blur-xl">
+    <div className="rounded-md border border-[#E2E8F0] bg-white p-2.5 text-xs shadow-elevated">
       {payload.map((p) => (
         <p key={p.dataKey} style={{ color: p.color }} className="font-semibold">
-          {p.name}: {Number(p.value).toFixed(1)}%
+          {p.name}: <span className="font-mono">{Number(p.value).toFixed(1)}%</span>
         </p>
       ))}
     </div>
@@ -30,7 +23,7 @@ function CustomTooltip({ active, payload }) {
 }
 
 export function PerformanceRadar({
-  data = [],          // [{ subject: 'CS101', marks: 85, benchmark: 60 }]
+  data = [],
   loading = false,
   height = 280,
   showBenchmark = false,
@@ -38,7 +31,7 @@ export function PerformanceRadar({
   if (loading) {
     return (
       <div className="flex items-center justify-center" style={{ height }}>
-        <div className="h-40 w-40 animate-pulse rounded-full bg-slate-800/60" />
+        <div className="shimmer h-40 w-40 rounded-full bg-[#E2E8F0]" />
       </div>
     );
   }
@@ -46,10 +39,10 @@ export function PerformanceRadar({
   if (!data.length) {
     return (
       <div
-        className="flex items-center justify-center rounded-2xl border border-white/10 bg-slate-900/50"
+        className="flex items-center justify-center rounded-md border border-dashed border-[#CBD5E1] bg-[#F8FAFC]"
         style={{ height }}
       >
-        <p className="text-sm text-slate-500">No performance data yet</p>
+        <p className="text-sm text-[#64748B]">No subject performance data available</p>
       </div>
     );
   }
@@ -61,55 +54,45 @@ export function PerformanceRadar({
   }));
 
   return (
-    <motion.div
-      initial={{ opacity: 0, scale: 0.9 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: 0.6, ease: 'easeOut' }}
-    >
-      <ResponsiveContainer width="100%" height={height}>
-        <RadarChart data={displayData} margin={{ top: 10, right: 20, bottom: 10, left: 20 }}>
-          <PolarGrid stroke="rgba(255,255,255,0.08)" />
-          <PolarAngleAxis
-            dataKey="subject"
-            tick={{ fill: '#94a3b8', fontSize: 11, fontWeight: 600 }}
-          />
-          <PolarRadiusAxis
-            domain={[0, 100]}
-            tick={{ fill: '#475569', fontSize: 9 }}
-            axisLine={false}
-            tickCount={4}
-          />
+    <ResponsiveContainer width="100%" height={height}>
+      <RadarChart data={displayData} margin={{ top: 10, right: 20, bottom: 10, left: 20 }}>
+        <PolarGrid stroke="#E2E8F0" />
+        <PolarAngleAxis
+          dataKey="subject"
+          tick={{ fill: '#172B45', fontSize: 11, fontWeight: 600 }}
+        />
+        <PolarRadiusAxis
+          domain={[0, 100]}
+          tick={{ fill: '#64748B', fontSize: 10 }}
+          axisLine={false}
+          tickCount={4}
+        />
 
-          {showBenchmark && (
-            <Radar
-              name="Benchmark"
-              dataKey="benchmark"
-              stroke="#475569"
-              fill="#475569"
-              fillOpacity={0.08}
-              strokeDasharray="4 4"
-            />
-          )}
-
+        {showBenchmark && (
           <Radar
-            name="Performance"
-            dataKey="marks"
-            stroke="#6366f1"
-            fill="#6366f1"
-            fillOpacity={0.25}
-            strokeWidth={2}
-            dot={{ fill: '#6366f1', r: 3 }}
-            activeDot={{ fill: '#a5b4fc', r: 5, strokeWidth: 0 }}
+            name="Benchmark"
+            dataKey="benchmark"
+            stroke="#64748B"
+            fill="#64748B"
+            fillOpacity={0.08}
+            strokeDasharray="4 4"
           />
+        )}
 
-          <Tooltip content={<CustomTooltip />} />
-          {showBenchmark && (
-            <Legend
-              wrapperStyle={{ fontSize: 11, color: '#64748b' }}
-            />
-          )}
-        </RadarChart>
-      </ResponsiveContainer>
-    </motion.div>
+        <Radar
+          name="Performance"
+          dataKey="marks"
+          stroke="#356B9A"
+          fill="#356B9A"
+          fillOpacity={0.2}
+          strokeWidth={2}
+          dot={{ fill: '#172B45', r: 3 }}
+          activeDot={{ fill: '#356B9A', r: 5, strokeWidth: 0 }}
+        />
+
+        <Tooltip content={<CustomTooltip />} />
+        {showBenchmark && <Legend wrapperStyle={{ fontSize: 12, color: '#64748B' }} />}
+      </RadarChart>
+    </ResponsiveContainer>
   );
 }

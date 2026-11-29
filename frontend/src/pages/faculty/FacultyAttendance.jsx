@@ -1,40 +1,48 @@
-/**
- * FacultyAttendance — Enterprise upgrade.
- * Previous: light form inputs (bg-white/90, border-slate-200), plain table.
- * Now: dark ent-input form fields, dark DataTable, animated rows, roster count badge,
- *      bulk action feedback, status color chips on select.
- */
 import { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
 import { toast } from 'react-toastify';
-import { ClipboardList, Check, Users, Calendar, Layers } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import {
+  ClipboardList,
+  Check,
+  Users,
+  Calendar,
+  Layers,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  BookOpen,
+} from 'lucide-react';
 import api from '../../services/api';
 import { Button } from '../../components/ui/Button';
 import { GlassCard } from '../../components/ui/GlassCard';
 import { PageHeader } from '../../components/ui/PageHeader';
-import { Orb, GridTexture, fadeUp } from '../../utils/animations';
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
 }
 
-/* ── Status select with color indicator ── */
+const STATUS_CONFIG = {
+  present: {
+    cls: 'border-[#B7DFCC] bg-[#EBF5F0] text-[#27845D]',
+    dot: '#27845D',
+  },
+  late: {
+    cls: 'border-[#F0D9A8] bg-[#FDF6E9] text-[#9A6B16]',
+    dot: '#D69E36',
+  },
+  absent: {
+    cls: 'border-[#EBBDBD] bg-[#FBEFEF] text-[#C74646]',
+    dot: '#C74646',
+  },
+};
+
 function StatusSelect({ value, onChange }) {
-  const colors = {
-    present: 'text-emerald-400 border-emerald-500/25 bg-emerald-500/10',
-    late: 'text-amber-400  border-amber-500/25  bg-amber-500/10',
-    absent: 'text-rose-400   border-rose-500/25   bg-rose-500/10',
-  };
+  const cfg = STATUS_CONFIG[value] || STATUS_CONFIG.present;
   return (
     <select
       value={value}
       onChange={onChange}
-      className={[
-        'cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-semibold',
-        'outline-none transition-all duration-150 backdrop-blur',
-        'focus:ring-2 focus:ring-indigo-500/30',
-        colors[value] || colors.present,
-      ].join(' ')}
+      className={`rounded-md border px-2.5 py-1.5 text-xs font-semibold transition-colors ${cfg.cls}`}
     >
       <option value="present">Present</option>
       <option value="late">Late</option>
@@ -43,21 +51,54 @@ function StatusSelect({ value, onChange }) {
   );
 }
 
-/* ── Avatar initials ── */
-function Avatar({ name }) {
-  const initials = name?.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase() || '??';
-  const colors = [
-    'from-indigo-500 to-violet-500',
-    'from-blue-500 to-cyan-500',
-    'from-emerald-500 to-teal-500',
-    'from-amber-500 to-orange-500',
-    'from-rose-500 to-pink-500',
-  ];
-  const color = colors[initials.charCodeAt(0) % colors.length];
+function AttendanceSummaryRing({ present, late, absent, total }) {
+  if (!total) return null;
+  const pct = Math.round(((present + late) / total) * 100);
+  const circumference = 2 * Math.PI * 36;
+  const offset = circumference - (pct / 100) * circumference;
+
   return (
-    <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${color} text-xs font-bold text-white`}>
-      {initials}
+    <div className="flex flex-col items-center gap-1">
+      <div className="relative h-20 w-20">
+        <svg className="h-20 w-20 -rotate-90" viewBox="0 0 80 80">
+          <circle cx="40" cy="40" r="36" fill="none" stroke="#E2E8F0" strokeWidth="8" />
+          <circle
+            cx="40" cy="40" r="36" fill="none"
+            stroke={pct >= 75 ? '#27845D' : pct >= 50 ? '#D69E36' : '#C74646'}
+            strokeWidth="8"
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            strokeDashoffset={offset}
+            style={{ transition: 'stroke-dashoffset 0.6s ease' }}
+          />
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          <span className="font-mono text-lg font-bold text-[#172B45]">{pct}%</span>
+        </div>
+      </div>
+      <span className="text-xs font-medium text-[#64748B]">Attendance Rate</span>
     </div>
+  );
+}
+
+function SuccessState({ count, onReset }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.95 }}
+      animate={{ opacity: 1, scale: 1 }}
+      className="flex flex-col items-center gap-4 py-16 text-center"
+    >
+      <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#EBF5F0]">
+        <CheckCircle2 className="h-8 w-8 text-[#27845D]" />
+      </div>
+      <div>
+        <h3 className="text-base font-semibold text-[#172B45]">Attendance Saved!</h3>
+        <p className="mt-1 text-sm text-[#64748B]">
+          Recorded attendance for <span className="font-semibold text-[#172B45]">{count} student(s)</span>
+        </p>
+      </div>
+      <Button variant="outline" size="sm" onClick={onReset}>Mark Another Session</Button>
+    </motion.div>
   );
 }
 
@@ -69,20 +110,24 @@ export default function FacultyAttendance() {
   const [statusMap, setStatusMap] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [rosterLoading, setRosterLoading] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
 
-  // Load faculty slots
   useEffect(() => {
     (async () => {
-      const { data } = await api.get('/timetable', { params: { mine: 1 } });
-      setSlots(data.entries || []);
-      if (data.entries?.[0]) setSlotId(String(data.entries[0].id));
+      try {
+        const { data } = await api.get('/timetable', { params: { mine: 1 } });
+        setSlots(data.entries || []);
+        if (data.entries?.[0]) setSlotId(String(data.entries[0].id));
+      } catch {
+        toast.error('Could not load teaching slots');
+      }
     })();
   }, []);
 
-  // Load roster when slot changes
   useEffect(() => {
     if (!slotId) return;
     setRosterLoading(true);
+    setSubmitted(false);
     (async () => {
       try {
         const { data } = await api.get(`/attendance/roster/${slotId}`);
@@ -91,6 +136,8 @@ export default function FacultyAttendance() {
         const init = {};
         students.forEach((s) => { init[s.id] = 'present'; });
         setStatusMap(init);
+      } catch {
+        toast.error('Could not load class roster');
       } finally {
         setRosterLoading(false);
       }
@@ -109,7 +156,8 @@ export default function FacultyAttendance() {
         attendanceDate: date,
         records,
       });
-      toast.success(`Attendance saved for ${roster.length} students`);
+      toast.success(`Attendance saved for ${roster.length} student(s)`);
+      setSubmitted(true);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Could not save attendance');
     } finally {
@@ -128,198 +176,254 @@ export default function FacultyAttendance() {
   const presentCount = Object.values(statusMap).filter((s) => s === 'present').length;
   const absentCount = Object.values(statusMap).filter((s) => s === 'absent').length;
   const lateCount = Object.values(statusMap).filter((s) => s === 'late').length;
+  const totalCount = roster.length;
+
+  const selectedSlot = slots.find((s) => String(s.id) === slotId);
 
   return (
-    <div className="relative space-y-8">
-      <Orb className="h-80 w-80 -left-20 -top-16 bg-emerald-600/10" />
-      <Orb className="h-64 w-64 right-0 top-32 bg-indigo-600/8" />
-      <GridTexture />
-
-      {/* ── Header ── */}
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4 }}
+      className="space-y-6"
+    >
       <PageHeader
         breadcrumb="Faculty · Attendance"
-        title="Attendance Manager"
-        subtitle="Select your class slot, then mark your roster in one pass."
-        badges={roster.length > 0 ? [
-          { label: `${roster.length} students`, color: 'blue', icon: Users },
-        ] : []}
+        title="Attendance Register"
+        subtitle="Select a scheduled class slot and session date, then record attendance for the enrolled cohort."
+        badges={roster.length > 0 ? [{ label: `${roster.length} Students`, color: 'blue', icon: Users }] : []}
       />
 
-      {/* ── Controls card ── */}
-      <motion.div {...fadeUp(0.06)}>
-        <GlassCard noAnimation>
-          <div className="border-b border-white/8 px-5 py-4">
-            <h2 className="flex items-center gap-2 text-sm font-bold text-white">
-              <Layers className="h-4 w-4 text-indigo-400" />
-              Session Settings
-            </h2>
+      {/* Session Selection */}
+      <GlassCard>
+        <div className="border-b border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3.5">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-[#172B45]">
+            <Layers className="h-4 w-4 text-[#356B9A]" />
+            Session Selection
+          </h2>
+        </div>
+
+        <div className="grid gap-4 p-5 md:grid-cols-3">
+          {/* Class Slot Dropdown */}
+          <div>
+            <label className="ent-label flex items-center gap-1.5">
+              <BookOpen className="h-3.5 w-3.5 text-[#64748B]" /> Class Slot
+            </label>
+            <select
+              value={slotId}
+              onChange={(e) => setSlotId(e.target.value)}
+              className="ent-select"
+            >
+              {slots.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.subject_name} · Day {s.day_of_week} · {s.start_time?.slice(0, 5)}
+                </option>
+              ))}
+            </select>
+            {selectedSlot && (
+              <p className="mt-1 font-mono text-[11px] text-[#64748B]">
+                Sem {selectedSlot.semester}{selectedSlot.section ? ` · Sec ${selectedSlot.section}` : ''}
+              </p>
+            )}
           </div>
-          <div className="grid gap-5 p-5 md:grid-cols-3">
-            {/* Slot select */}
-            <div className="space-y-2">
-              <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                <Layers className="h-3 w-3" /> Class slot
-              </label>
-              <select
-                value={slotId}
-                onChange={(e) => setSlotId(e.target.value)}
-                className="ent-select w-full"
-              >
-                {slots.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.subject_name} · Day {s.day_of_week} · {s.start_time?.slice(0, 5)}
-                  </option>
-                ))}
-              </select>
-            </div>
 
-            {/* Date */}
-            <div className="space-y-2">
-              <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                <Calendar className="h-3 w-3" /> Date
-              </label>
-              <input
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="ent-input"
-              />
-            </div>
+          {/* Date */}
+          <div>
+            <label className="ent-label flex items-center gap-1.5">
+              <Calendar className="h-3.5 w-3.5 text-[#64748B]" /> Attendance Date
+            </label>
+            <input
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="ent-input font-mono"
+            />
+          </div>
 
-            {/* Bulk actions */}
-            <div className="flex items-end gap-2">
+          {/* Bulk Controls */}
+          <div className="flex flex-col justify-end gap-2">
+            <label className="ent-label">Bulk Mark</label>
+            <div className="flex gap-2">
               <Button
                 variant="success"
                 size="sm"
                 onClick={() => setAll('present')}
                 disabled={!roster.length}
+                icon={Check}
               >
-                <Check className="h-3.5 w-3.5" /> All Present
+                All Present
               </Button>
               <Button
                 variant="danger"
                 size="sm"
                 onClick={() => setAll('absent')}
                 disabled={!roster.length}
+                icon={XCircle}
               >
                 All Absent
               </Button>
             </div>
           </div>
-        </GlassCard>
-      </motion.div>
+        </div>
+      </GlassCard>
 
-      {/* ── Live stat pills ── */}
-      {roster.length > 0 && (
-        <motion.div {...fadeUp(0.1)} className="flex flex-wrap gap-2">
-          {[
-            { label: 'Present', count: presentCount, color: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-400' },
-            { label: 'Late', count: lateCount, color: 'border-amber-500/25  bg-amber-500/10  text-amber-400' },
-            { label: 'Absent', count: absentCount, color: 'border-rose-500/25   bg-rose-500/10   text-rose-400' },
-          ].map((p) => (
-            <div key={p.label} className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold backdrop-blur ${p.color}`}>
-              {p.count} {p.label}
+      {/* Summary Stats + Progress Bars */}
+      <AnimatePresence>
+        {totalCount > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            className="grid gap-4 sm:grid-cols-4"
+          >
+            {/* Ring Chart */}
+            <div className="flex items-center justify-center rounded-xl border border-[#E2E8F0] bg-white p-4 shadow-card">
+              <AttendanceSummaryRing present={presentCount} late={lateCount} absent={absentCount} total={totalCount} />
             </div>
-          ))}
-        </motion.div>
-      )}
 
-      {/* ── Roster Table ── */}
-      <motion.div {...fadeUp(0.14)}>
-        <GlassCard noPadding noAnimation>
-          <div className="flex items-center justify-between border-b border-white/8 px-5 py-4">
-            <div className="flex items-center gap-2">
-              <ClipboardList className="h-4 w-4 text-indigo-400" />
-              <h2 className="text-sm font-bold text-white">Student Roster</h2>
-            </div>
-            {roster.length > 0 && (
-              <span className="text-[11px] text-slate-500">{roster.length} students</span>
-            )}
+            {/* Stat Bars */}
+            {[
+              { label: 'Present', count: presentCount, color: '#27845D', bg: '#EBF5F0' },
+              { label: 'Late', count: lateCount, color: '#D69E36', bg: '#FDF6E9' },
+              { label: 'Absent', count: absentCount, color: '#C74646', bg: '#FBEFEF' },
+            ].map((s) => (
+              <div key={s.label} className="rounded-xl border border-[#E2E8F0] bg-white p-4 shadow-card">
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="text-xs font-semibold text-[#64748B]">{s.label}</span>
+                  <span className="font-mono text-lg font-bold" style={{ color: s.color }}>{s.count}</span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-[#F1F5F9]">
+                  <div
+                    className="h-full rounded-full transition-all duration-500"
+                    style={{ width: totalCount ? `${(s.count / totalCount) * 100}%` : '0%', backgroundColor: s.color }}
+                  />
+                </div>
+                <p className="mt-1 text-right font-mono text-[11px] text-[#94A3B8]">
+                  {totalCount ? Math.round((s.count / totalCount) * 100) : 0}%
+                </p>
+              </div>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Roster Table */}
+      <GlassCard className="overflow-hidden">
+        <div className="flex items-center justify-between border-b border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3.5">
+          <div className="flex items-center gap-2">
+            <ClipboardList className="h-4 w-4 text-[#356B9A]" />
+            <h2 className="text-sm font-semibold text-[#172B45]">Class Roster</h2>
           </div>
+          {roster.length > 0 && (
+            <span className="font-mono text-xs text-[#64748B]">{roster.length} students</span>
+          )}
+        </div>
 
-          <div className="overflow-x-auto scrollbar-thin">
-            <table className="min-w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-white/8">
-                  {['Student', 'Code', 'Status'].map((h) => (
-                    <th key={h} className="ent-table-header px-5 py-3.5">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rosterLoading ? (
-                  Array.from({ length: 4 }).map((_, i) => (
-                    <tr key={i} className="border-t border-white/[0.04]">
-                      {[1, 2, 3].map((c) => (
-                        <td key={c} className="px-5 py-4">
-                          <div className="shimmer h-3.5 w-24 rounded-full bg-white/[0.06]" />
-                        </td>
-                      ))}
-                    </tr>
-                  ))
-                ) : roster.length > 0 ? (
-                  roster.map((s, i) => (
-                    <motion.tr
-                      key={s.id}
-                      initial={{ opacity: 0, x: -6 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: i * 0.03 }}
-                      className="ent-table-row"
-                    >
-                      <td className="ent-table-cell">
-                        <div className="flex items-center gap-3">
-                          <Avatar name={`${s.first_name} ${s.last_name}`} />
-                          <div>
-                            <p className="font-semibold text-slate-200">{s.first_name} {s.last_name}</p>
-                            {s.email && (
-                              <p className="text-[11px] text-slate-600">{s.email}</p>
-                            )}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="ent-table-cell">
-                        <span className="rounded-lg bg-slate-800/60 px-2.5 py-1 font-mono text-xs font-semibold text-slate-300">
-                          {s.student_code}
-                        </span>
-                      </td>
-                      <td className="ent-table-cell">
-                        <StatusSelect
-                          value={statusMap[s.id] || 'present'}
-                          onChange={(e) =>
-                            setStatusMap((prev) => ({ ...prev, [s.id]: e.target.value }))
-                          }
-                        />
-                      </td>
-                    </motion.tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan={3}>
-                      <div className="flex flex-col items-center gap-2 py-12">
-                        <Users className="h-8 w-8 text-slate-700" />
-                        <p className="text-sm font-medium text-slate-500">No students in this cohort</p>
-                        <p className="text-xs text-slate-600">Select a different class slot</p>
-                      </div>
-                    </td>
+        {submitted ? (
+          <SuccessState count={totalCount} onReset={() => setSubmitted(false)} />
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="min-w-full border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC]">
+                    <th className="px-5 py-3 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                      Student
+                    </th>
+                    <th className="px-5 py-3 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                      Roll Code
+                    </th>
+                    <th className="px-5 py-3 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                      Status
+                    </th>
                   </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {rosterLoading ? (
+                    Array.from({ length: 4 }).map((_, i) => (
+                      <tr key={i} className="border-t border-[#E2E8F0]">
+                        {[1, 2, 3].map((c) => (
+                          <td key={c} className="px-5 py-4">
+                            <div className="shimmer h-3.5 w-28 rounded" />
+                          </td>
+                        ))}
+                      </tr>
+                    ))
+                  ) : roster.length > 0 ? (
+                    roster.map((s) => {
+                      const status = statusMap[s.id] || 'present';
+                      const cfg = STATUS_CONFIG[status];
+                      return (
+                        <tr
+                          key={s.id}
+                          className="ent-table-row"
+                          style={status === 'absent' ? { backgroundColor: '#FFFAFA' } : {}}
+                        >
+                          <td className="px-5 py-3">
+                            <div className="flex items-center gap-3">
+                              <div
+                                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white"
+                                style={{ backgroundColor: cfg.dot }}
+                              >
+                                {s.first_name?.[0]}{s.last_name?.[0]}
+                              </div>
+                              <div>
+                                <p className="font-semibold text-[#172B45]">
+                                  {s.first_name} {s.last_name}
+                                </p>
+                                {s.email && <p className="font-mono text-xs text-[#64748B]">{s.email}</p>}
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-5 py-3">
+                            <span className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 font-mono text-xs font-medium text-[#172B45]">
+                              {s.student_code}
+                            </span>
+                          </td>
+                          <td className="px-5 py-3">
+                            <StatusSelect
+                              value={status}
+                              onChange={(e) =>
+                                setStatusMap((prev) => ({ ...prev, [s.id]: e.target.value }))
+                              }
+                            />
+                          </td>
+                        </tr>
+                      );
+                    })
+                  ) : (
+                    <tr>
+                      <td colSpan={3} className="py-12 text-center text-sm text-[#64748B]">
+                        No students enrolled in this slot&apos;s department and semester.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
 
-          <div className="border-t border-white/8 p-4">
-            <Button
-              onClick={submit}
-              loading={submitting}
-              disabled={!roster.length || submitting}
-              size="md"
-            >
-              <ClipboardList className="h-4 w-4" />
-              Save Attendance
-            </Button>
-          </div>
-        </GlassCard>
-      </motion.div>
-    </div>
+            {/* Batch Action Bar */}
+            {roster.length > 0 && (
+              <div className="flex items-center justify-between border-t border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3.5">
+                <div className="flex items-center gap-3">
+                  <Clock className="h-4 w-4 text-[#64748B]" />
+                  <span className="font-mono text-xs text-[#64748B]">
+                    {presentCount}P · {lateCount}L · {absentCount}A of {totalCount} students
+                  </span>
+                </div>
+                <Button
+                  onClick={submit}
+                  loading={submitting}
+                  disabled={!roster.length || submitting}
+                  icon={ClipboardList}
+                >
+                  Save Attendance
+                </Button>
+              </div>
+            )}
+          </>
+        )}
+      </GlassCard>
+    </motion.div>
   );
 }

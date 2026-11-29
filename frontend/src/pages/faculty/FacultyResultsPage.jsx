@@ -1,10 +1,6 @@
-// FILE:
-// frontend/src/pages/faculty/FacultyResultsPage.jsx
-
 import { useEffect, useMemo, useState } from 'react';
-import { motion } from 'framer-motion';
 import { toast } from 'react-toastify';
-
+import { motion } from 'framer-motion';
 import {
   BarChart,
   Bar,
@@ -15,8 +11,8 @@ import {
   PieChart,
   Pie,
   Cell,
+  CartesianGrid,
 } from 'recharts';
-
 import {
   Lock,
   LockOpen,
@@ -29,18 +25,12 @@ import {
   PieChart as PieIcon,
   Users,
   CheckCircle2,
-  XCircle,
   SlidersHorizontal,
   RefreshCw,
   BookOpen,
-  FlaskConical,
-  FileText,
   GraduationCap,
 } from 'lucide-react';
-
-import { useAuthStore } from '../../store/authStore';
 import api from '../../services/api';
-
 import {
   getFacultyResultAnalytics,
   getFacultyResults,
@@ -49,92 +39,38 @@ import {
   publishResults,
   saveResultRows,
 } from '../../services/resultApi';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { StatCard } from '../../components/cards/StatCard';
+import { GlassCard } from '../../components/ui/GlassCard';
+import { Button } from '../../components/ui/Button';
 
 const EXAM_TYPES = ['internal', 'midterm', 'practical', 'endterm'];
 
-const GRADE_COLORS = [
-  '#0ea5e9',
-  '#6366f1',
-  '#14b8a6',
-  '#f59e0b',
-  '#ef4444',
-];
+const GRADE_COLORS = ['#27845D', '#356B9A', '#172B45', '#D69E36', '#C74646'];
 
-const EXAM_META = {
-  internal: {
-    label: 'Internal',
-    icon: BookOpen,
-  },
-  midterm: {
-    label: 'Midterm',
-    icon: FileText,
-  },
-  practical: {
-    label: 'Practical',
-    icon: FlaskConical,
-  },
-  endterm: {
-    label: 'End Term',
-    icon: GraduationCap,
-  },
+const EXAM_LABELS = {
+  internal: 'Internal',
+  midterm: 'Midterm',
+  practical: 'Practical',
+  endterm: 'End Term',
 };
 
-function fadeUp(delay = 0) {
-  return {
-    initial: { opacity: 0, y: 18 },
-    animate: { opacity: 1, y: 0 },
-    transition: {
-      duration: 0.45,
-      delay,
-    },
-  };
-}
+const EXAM_BADGE_COLORS = {
+  internal: 'bg-[#EAF6F4] text-[#279B91] border-[#A7DDD9]',
+  midterm: 'bg-[#EAF3FB] text-[#356B9A] border-[#C5D9EB]',
+  practical: 'bg-[#F3EFFA] text-[#8067B8] border-[#D6CAEF]',
+  endterm: 'bg-[#172B45] text-white border-[#172B45]',
+};
 
-function Panel({ children }) {
-  return (
-    <div className="rounded-3xl border border-white/10 bg-slate-900/85 backdrop-blur-xl">
-      {children}
-    </div>
-  );
-}
-
-function ActionBtn({
-  onClick,
-  icon: Icon,
-  label,
-  className = '',
-}) {
-  return (
-    <motion.button
-      whileHover={{ scale: 1.04 }}
-      whileTap={{ scale: 0.96 }}
-      onClick={onClick}
-      className={`flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-all ${className}`}
-    >
-      <Icon className="h-4 w-4" />
-      {label}
-    </motion.button>
-  );
-}
-
-function SelectBox({
-  value,
-  onChange,
-  children,
-}) {
-  return (
-    <select
-      value={value}
-      onChange={onChange}
-      className="w-full rounded-xl border border-white/10 bg-slate-950/80 px-4 py-3 text-sm text-white outline-none transition-all focus:border-indigo-500"
-    >
-      {children}
-    </select>
-  );
+function gradeColorClass(grade) {
+  if (!grade) return '';
+  if (['O', 'A+', 'A'].includes(grade)) return 'bg-[#EBF5F0] text-[#27845D] border-[#B7DFCC]';
+  if (['B+', 'B'].includes(grade)) return 'bg-[#EAF3FB] text-[#356B9A] border-[#C5D9EB]';
+  if (['C', 'D'].includes(grade)) return 'bg-[#FDF6E9] text-[#9A6B16] border-[#F0D9A8]';
+  return 'bg-[#FBEFEF] text-[#C74646] border-[#EBBDBD]';
 }
 
 export default function FacultyResultsPage() {
-  const user = useAuthStore((s) => s.user);
   const [departments, setDepartments] = useState([]);
   const [departmentId, setDepartmentId] = useState(1);
   const [semester, setSemester] = useState(5);
@@ -147,17 +83,16 @@ export default function FacultyResultsPage() {
 
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   async function loadSubjects() {
-    const rows = await getSubjects({
-      departmentId,
-      semester,
-    });
-
-    setSubjects(rows);
-
-    if (rows?.length) {
-      setSubjectId(String(rows[0].id));
+    try {
+      const rows = await getSubjects({ departmentId, semester });
+      setSubjects(rows || []);
+      if (rows?.length) setSubjectId(String(rows[0].id));
+      else setSubjectId('');
+    } catch {
+      setSubjects([]);
     }
   }
 
@@ -169,557 +104,361 @@ export default function FacultyResultsPage() {
       console.error(err);
     }
   }
+
   async function refresh() {
     if (!departmentId || !semester || !subjectId) return;
-
     setLoading(true);
-
     try {
-      const [resultRows, analyticsRows] =
-        await Promise.all([
-          getFacultyResults({
-            departmentId: Number(departmentId),
-            semester: Number(semester),
-            subjectId: Number(subjectId),
-            examType,
-            search,
-          }),
-
-          getFacultyResultAnalytics({
-            departmentId: Number(departmentId),
-            semester: Number(semester),
-          }),
-        ]);
-
+      const [resultRows, analyticsRows] = await Promise.all([
+        getFacultyResults({
+          departmentId: Number(departmentId),
+          semester: Number(semester),
+          subjectId: Number(subjectId),
+          examType,
+          search,
+        }),
+        getFacultyResultAnalytics({
+          departmentId: Number(departmentId),
+          semester: Number(semester),
+        }),
+      ]);
       setResults(resultRows || []);
       setAnalytics(analyticsRows || {});
-    } catch (err) {
-      console.error(err);
-      toast.error('Failed to load results');
+    } catch {
+      toast.error('Failed to load examination results');
     } finally {
       setLoading(false);
     }
   }
 
-  useEffect(() => {
-    loadSubjects();
-  }, [semester, departmentId]);
+  useEffect(() => { loadDepartments(); }, []);
+  useEffect(() => { loadSubjects(); }, [semester, departmentId]);
+  useEffect(() => { refresh(); }, [subjectId, semester, examType]);
 
-  useEffect(() => {
-    loadDepartments();
-  }, []);
-  useEffect(() => {
-    refresh();
-  }, [subjectId, semester, examType]);
-
-  const editableRows = useMemo(() => {
-    return results.map((r) => ({
-      ...r,
-      marksObtained: r.marks_obtained,
-      remarks: r.remarks || '',
-    }));
-  }, [results]);
+  const editableRows = useMemo(
+    () => results.map((r) => ({ ...r, marksObtained: r.marks_obtained, remarks: r.remarks || '' })),
+    [results]
+  );
 
   const [draftRows, setDraftRows] = useState([]);
-
-  useEffect(() => {
-    setDraftRows(editableRows);
-  }, [editableRows]);
+  useEffect(() => { setDraftRows(editableRows); }, [editableRows]);
 
   function updateDraft(id, patch) {
-    setDraftRows((prev) =>
-      prev.map((r) =>
-        r.id === id
-          ? { ...r, ...patch }
-          : r
-      )
-    );
+    setDraftRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   }
 
   async function handleSave() {
-    await saveResultRows({
-      departmentId,
-      semester,
-      subjectId: Number(subjectId),
-      examType,
-
-      rows: draftRows.map((r) => ({
-        studentId: r.student_id,
-        marksObtained: Number(r.marksObtained),
-        remarks: r.remarks || null,
-      })),
-    });
-
-    toast.success('Results saved');
-    refresh();
+    try {
+      setSaving(true);
+      await saveResultRows({
+        departmentId,
+        semester,
+        subjectId: Number(subjectId),
+        examType,
+        rows: draftRows.map((r) => ({
+          studentId: r.student_id,
+          marksObtained: Number(r.marksObtained),
+          remarks: r.remarks || null,
+        })),
+      });
+      toast.success('Examination marks saved');
+      refresh();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to save marks');
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function handlePublish(published) {
-    await publishResults({
-      departmentId,
-      semester,
-      published,
-    });
-
-    toast.success(
-      published
-        ? 'Results published'
-        : 'Results unpublished'
-    );
+    try {
+      await publishResults({ departmentId, semester, published });
+      toast.success(published ? 'Results published to students' : 'Results unpublished');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Publication action failed');
+    }
   }
 
   async function handleLock(lock) {
-    await lockResults({
-      departmentId,
-      semester,
-      examType,
-      lock,
-    });
-
-    toast.success(
-      lock
-        ? 'Results locked'
-        : 'Results unlocked'
-    );
+    try {
+      await lockResults({ departmentId, semester, examType, lock });
+      toast.success(lock ? 'Results locked for editing' : 'Results unlocked');
+      refresh();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Lock action failed');
+    }
   }
 
+  const selectedSubject = subjects.find((s) => String(s.id) === subjectId);
+  const selectedDept = departments.find((d) => d.id === departmentId);
+
   return (
-    <div className="text-white">
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4 }}
+      className="space-y-6"
+    >
+      <PageHeader
+        breadcrumb="Faculty · Examinations"
+        title="Result Entry & Control Center"
+        subtitle="Record subject examination marks, review grade distributions, and manage publication/locking controls."
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Button variant="success" size="sm" icon={Globe} onClick={() => handlePublish(true)}>Publish</Button>
+            <Button variant="outline" size="sm" icon={GlobeLock} onClick={() => handlePublish(false)}>Unpublish</Button>
+            <Button variant="danger" size="sm" icon={Lock} onClick={() => handleLock(true)}>Lock</Button>
+            <Button variant="outline" size="sm" icon={LockOpen} onClick={() => handleLock(false)}>Unlock</Button>
+          </div>
+        }
+      />
 
-      {/* HEADER */}
-      <motion.div
-        {...fadeUp(0)}
-        className="mb-8 flex flex-col justify-between gap-5 lg:flex-row lg:items-center"
-      >
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.25em] text-indigo-400">
-            Faculty · Examinations
-          </p>
+      {/* Academic Context Header */}
+      {(selectedSubject || selectedDept) && (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[#C5D9EB] bg-[#EAF3FB] px-4 py-3">
+          <div className="flex items-center gap-2">
+            <GraduationCap className="h-4 w-4 text-[#356B9A]" />
+            {selectedDept && <span className="text-sm font-semibold text-[#172B45]">{selectedDept.name}</span>}
+          </div>
+          {selectedSubject && (
+            <>
+              <span className="text-[#94A3B8]">·</span>
+              <div className="flex items-center gap-2">
+                <BookOpen className="h-4 w-4 text-[#356B9A]" />
+                <span className="text-sm font-semibold text-[#172B45]">{selectedSubject.code} — {selectedSubject.name}</span>
+              </div>
+            </>
+          )}
+          <span className="text-[#94A3B8]">·</span>
+          <span className="font-mono text-xs font-semibold text-[#356B9A]">Semester {semester}</span>
+          <span className={`ml-auto inline-flex rounded border px-2.5 py-0.5 text-xs font-semibold ${EXAM_BADGE_COLORS[examType] || ''}`}>
+            {EXAM_LABELS[examType]}
+          </span>
+        </div>
+      )}
 
-          <h1 className="mt-2 text-5xl font-black tracking-tight">
-            Result Control Center
-          </h1>
-
-          <p className="mt-3 text-slate-400">
-            Enterprise-grade examination workflow with analytics,
-            publishing, and result management.
-          </p>
+      {/* Filter Bar */}
+      <GlassCard className="p-5">
+        <div className="mb-3 flex items-center gap-2">
+          <SlidersHorizontal className="h-4 w-4 text-[#356B9A]" />
+          <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+            Cohort &amp; Exam Selection
+          </span>
         </div>
 
-        <div className="flex flex-wrap gap-3">
+        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-6">
+          <select
+            value={departmentId}
+            onChange={(e) => setDepartmentId(Number(e.target.value))}
+            className="ent-select"
+          >
+            {departments.map((dept) => (
+              <option key={dept.id} value={dept.id}>{dept.name}</option>
+            ))}
+          </select>
 
-          <ActionBtn
-            onClick={() => handlePublish(true)}
-            icon={Globe}
-            label="Publish"
-            className="border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-          />
+          <select
+            value={semester}
+            onChange={(e) => setSemester(Number(e.target.value))}
+            className="ent-select"
+          >
+            {Array.from({ length: 8 }).map((_, i) => (
+              <option key={i} value={i + 1}>Semester {i + 1}</option>
+            ))}
+          </select>
 
-          <ActionBtn
-            onClick={() => handlePublish(false)}
-            icon={GlobeLock}
-            label="Unpublish"
-            className="border-white/10 bg-slate-800"
-          />
+          <select
+            value={subjectId}
+            onChange={(e) => setSubjectId(e.target.value)}
+            className="ent-select"
+          >
+            {subjects.map((s) => (
+              <option key={s.id} value={s.id}>{s.code} — {s.name}</option>
+            ))}
+          </select>
 
-          <ActionBtn
-            onClick={() => handleLock(true)}
-            icon={Lock}
-            label="Lock"
-            className="border-rose-500/40 bg-rose-500/15 text-rose-300"
-          />
+          <select
+            value={examType}
+            onChange={(e) => setExamType(e.target.value)}
+            className="ent-select"
+          >
+            {EXAM_TYPES.map((t) => (
+              <option key={t} value={t}>{EXAM_LABELS[t]}</option>
+            ))}
+          </select>
 
-          <ActionBtn
-            onClick={() => handleLock(false)}
-            icon={LockOpen}
-            label="Unlock"
-            className="border-amber-500/40 bg-amber-500/15 text-amber-300"
-          />
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search student…"
+              className="ent-input pl-9"
+            />
+          </div>
 
+          <Button onClick={refresh} loading={loading} variant="primary" className="w-full">
+            Apply Filters
+          </Button>
         </div>
-      </motion.div>
+      </GlassCard>
 
-      {/* FILTERS */}
-      <Panel>
-        <div className="p-5">
-
-          <div className="mb-5 flex items-center gap-2">
-            <SlidersHorizontal className="h-4 w-4 text-slate-400" />
-            <span className="text-xs font-bold uppercase tracking-widest text-slate-500">
-              Filters
-            </span>
-          </div>
-
-          <div className="grid gap-4 lg:grid-cols-6">
-
-            <SelectBox
-              value={departmentId}
-              onChange={(e) =>
-                setDepartmentId(Number(e.target.value))
-              }
-            >
-              {departments.map((dept) => (
-                <option key={dept.id} value={dept.id}>
-                  {dept.name}
-                </option>
-              ))}
-            </SelectBox>
-
-            <SelectBox
-              value={semester}
-              onChange={(e) =>
-                setSemester(Number(e.target.value))
-              }
-            >
-              {Array.from({ length: 8 }).map((_, i) => (
-                <option key={i} value={i + 1}>
-                  Semester {i + 1}
-                </option>
-              ))}
-            </SelectBox>
-
-            <SelectBox
-              value={subjectId}
-              onChange={(e) =>
-                setSubjectId(e.target.value)
-              }
-            >
-              {subjects.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.code} — {s.name}
-                </option>
-              ))}
-            </SelectBox>
-
-            <SelectBox
-              value={examType}
-              onChange={(e) =>
-                setExamType(e.target.value)
-              }
-            >
-              {EXAM_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {EXAM_META[t]?.label}
-                </option>
-              ))}
-            </SelectBox>
-
-            <div className="relative">
-              <Search className="absolute left-3 top-3.5 h-4 w-4 text-slate-500" />
-
-              <input
-                value={search}
-                onChange={(e) =>
-                  setSearch(e.target.value)
-                }
-                placeholder="Search student..."
-                className="w-full rounded-xl border border-white/10 bg-slate-950/80 py-3 pl-10 pr-3 text-sm outline-none focus:border-indigo-500"
-              />
-            </div>
-
-            <button
-              onClick={refresh}
-              className="rounded-xl bg-gradient-to-r from-indigo-500 to-purple-500 px-5 py-3 font-bold shadow-lg shadow-indigo-500/30"
-            >
-              Apply
-            </button>
-
-          </div>
-        </div>
-      </Panel>
-
-      {/* KPI */}
-      <div className="mt-6 grid gap-5 lg:grid-cols-3">
-
-        <Panel>
-          <div className="p-6">
-            <Users className="mb-4 h-10 w-10 text-cyan-400" />
-
-            <p className="text-5xl font-black">
-              {analytics?.overview?.total_entries || 0}
-            </p>
-
-            <p className="mt-2 text-xs uppercase tracking-widest text-slate-500">
-              Total Entries
-            </p>
-          </div>
-        </Panel>
-
-        <Panel>
-          <div className="p-6">
-            <TrendingUp className="mb-4 h-10 w-10 text-indigo-400" />
-
-            <p className="text-5xl font-black">
-              {analytics?.overview?.avg_percentage || 0}
-            </p>
-
-            <p className="mt-2 text-xs uppercase tracking-widest text-slate-500">
-              Average %
-            </p>
-          </div>
-        </Panel>
-
-        <Panel>
-          <div className="p-6">
-            <CheckCircle2 className="mb-4 h-10 w-10 text-emerald-400" />
-
-            <p className="text-5xl font-black">
-              {analytics?.overview?.pass_percentage || 0}
-            </p>
-
-            <p className="mt-2 text-xs uppercase tracking-widest text-slate-500">
-              Pass %
-            </p>
-          </div>
-        </Panel>
-
+      {/* KPI Row */}
+      <div className="grid gap-4 sm:grid-cols-3">
+        {[
+          { label: 'Total Result Entries', value: analytics?.overview?.total_entries || 0, icon: Users, color: 'blue' },
+          { label: 'Average Score', value: analytics?.overview?.avg_percentage || 0, icon: TrendingUp, color: 'indigo', suffix: '%', decimals: 1 },
+          { label: 'Pass Rate', value: analytics?.overview?.pass_percentage || 0, icon: CheckCircle2, color: 'emerald', suffix: '%', decimals: 1 },
+        ].map((card, i) => (
+          <motion.div key={card.label} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.08 }}>
+            <StatCard
+              label={card.label}
+              value={card.value}
+              icon={card.icon}
+              color={card.color}
+              suffix={card.suffix}
+              decimals={card.decimals}
+            />
+          </motion.div>
+        ))}
       </div>
 
-      {/* CHARTS */}
-      <div className="mt-6 grid gap-5 lg:grid-cols-2">
-
-        <Panel>
-          <div className="p-5">
-
-            <div className="mb-5 flex items-center gap-3">
-              <BarChart3 className="h-5 w-5 text-indigo-400" />
-
-              <div>
-                <h3 className="font-bold">Subject Average</h3>
-                <p className="text-xs text-slate-500">
-                  Subject performance analysis
-                </p>
-              </div>
+      {/* Charts */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <GlassCard className="p-5">
+          <div className="mb-4 flex items-center gap-2 border-b border-[#E2E8F0] pb-3">
+            <BarChart3 className="h-4 w-4 text-[#356B9A]" />
+            <div>
+              <h3 className="text-sm font-semibold text-[#172B45]">Subject Average (%)</h3>
+              <p className="text-xs text-[#64748B]">Cohort average across subjects</p>
             </div>
-
-            <div className="h-72">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={analytics?.subjectStats || []}>
-                  <XAxis dataKey="code" />
-                  <YAxis />
-                  <Tooltip />
-
-                  <Bar
-                    dataKey="average_percentage"
-                    fill="#6366f1"
-                    radius={[8, 8, 0, 0]}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-
           </div>
-        </Panel>
-
-        <Panel>
-          <div className="p-5">
-
-            <div className="mb-5 flex items-center gap-3">
-              <PieIcon className="h-5 w-5 text-purple-400" />
-
-              <div>
-                <h3 className="font-bold">
-                  Grade Distribution
-                </h3>
-
-                <p className="text-xs text-slate-500">
-                  Student performance spread
-                </p>
-              </div>
-            </div>
-
-            <div className="h-72">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-
-                  <Pie
-                    data={analytics?.gradeDistribution || []}
-                    dataKey="count"
-                    nameKey="grade"
-                    outerRadius={100}
-                    innerRadius={45}
-                  >
-                    {(analytics?.gradeDistribution || []).map(
-                      (entry, index) => (
-                        <Cell
-                          key={entry.grade}
-                          fill={
-                            GRADE_COLORS[
-                            index % GRADE_COLORS.length
-                            ]
-                          }
-                        />
-                      )
-                    )}
-                  </Pie>
-
-                  <Tooltip />
-
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={analytics?.subjectStats || []}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                <XAxis dataKey="code" tick={{ fill: '#475569', fontSize: 11 }} axisLine={{ stroke: '#E2E8F0' }} tickLine={false} />
+                <YAxis tick={{ fill: '#64748B', fontSize: 11 }} axisLine={false} tickLine={false} />
+                <Tooltip />
+                <Bar dataKey="average_percentage" name="Avg %" fill="#356B9A" radius={[4, 4, 0, 0]} maxBarSize={36} />
+              </BarChart>
+            </ResponsiveContainer>
           </div>
-        </Panel>
+        </GlassCard>
 
-      </div>
-
-      {/* TABLE */}
-      <Panel>
-        <div className="mt-6 overflow-hidden">
-
-          <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
-
-            <div className="flex items-center gap-3">
-
-              <Users className="h-5 w-5 text-indigo-400" />
-
-              <div>
-                <h3 className="font-bold">
-                  Student Results
-                </h3>
-
-                <p className="text-xs text-slate-500">
-                  {draftRows.length} records loaded
-                </p>
-              </div>
-
+        <GlassCard className="p-5">
+          <div className="mb-4 flex items-center gap-2 border-b border-[#E2E8F0] pb-3">
+            <PieIcon className="h-4 w-4 text-[#172B45]" />
+            <div>
+              <h3 className="text-sm font-semibold text-[#172B45]">Grade Distribution</h3>
+              <p className="text-xs text-[#64748B]">CBCS grade counts for selected semester</p>
             </div>
-
-            <div className="rounded-full bg-indigo-500/15 px-4 py-1 text-xs font-bold text-indigo-300">
-              {EXAM_META[examType]?.label}
-            </div>
-
           </div>
-
-          <div className="overflow-x-auto">
-
-            <table className="min-w-full">
-
-              <thead className="bg-slate-950/50">
-
-                <tr>
-                  {[
-                    'Student',
-                    'Marks',
-                    'Grade',
-                    'Status',
-                    'Remarks',
-                  ].map((h) => (
-                    <th
-                      key={h}
-                      className="px-5 py-4 text-left text-xs uppercase tracking-widest text-slate-500"
-                    >
-                      {h}
-                    </th>
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={analytics?.gradeDistribution || []}
+                  dataKey="count"
+                  nameKey="grade"
+                  outerRadius={90}
+                  innerRadius={45}
+                >
+                  {(analytics?.gradeDistribution || []).map((entry, index) => (
+                    <Cell key={entry.grade} fill={GRADE_COLORS[index % GRADE_COLORS.length]} />
                   ))}
-                </tr>
-
-              </thead>
-
-              <tbody>
-
-                {draftRows.map((row) => (
-                  <tr
-                    key={row.id}
-                    className="border-t border-white/5 hover:bg-indigo-500/5"
-                  >
-
-                    <td className="px-5 py-4">
-
-                      <div>
-                        <p className="font-semibold">
-                          {row.first_name} {row.last_name}
-                        </p>
-
-                        <p className="text-xs text-slate-500">
-                          {row.student_code}
-                        </p>
-                      </div>
-
-                    </td>
-
-                    <td className="px-5 py-4">
-
-                      <input
-                        type="number"
-                        value={row.marksObtained}
-                        onChange={(e) =>
-                          updateDraft(row.id, {
-                            marksObtained:
-                              e.target.value,
-                          })
-                        }
-                        className="w-24 rounded-xl border border-white/10 bg-slate-800 px-3 py-2"
-                      />
-
-                    </td>
-
-                    <td className="px-5 py-4">
-
-                      <span className="rounded-lg bg-indigo-500/15 px-3 py-1 text-xs font-bold text-indigo-300">
-                        {row.grade}
-                      </span>
-
-                    </td>
-
-                    <td className="px-5 py-4">
-
-                      <span
-                        className={`rounded-lg px-3 py-1 text-xs font-bold ${row.status === 'pass'
-                          ? 'bg-emerald-500/15 text-emerald-300'
-                          : 'bg-rose-500/15 text-rose-300'
-                          }`}
-                      >
-                        {row.status}
-                      </span>
-
-                    </td>
-
-                    <td className="px-5 py-4">
-
-                      <input
-                        value={row.remarks}
-                        onChange={(e) =>
-                          updateDraft(row.id, {
-                            remarks: e.target.value,
-                          })
-                        }
-                        className="w-full rounded-xl border border-white/10 bg-slate-800 px-3 py-2"
-                      />
-
-                    </td>
-
-                  </tr>
-                ))}
-
-              </tbody>
-
-            </table>
-
+                </Pie>
+                <Tooltip />
+              </PieChart>
+            </ResponsiveContainer>
           </div>
+        </GlassCard>
+      </div>
 
-          <div className="flex justify-end gap-3 border-t border-white/10 px-5 py-4">
-
-            <ActionBtn
-              onClick={refresh}
-              icon={RefreshCw}
-              label="Refresh"
-              className="border-white/10 bg-slate-800"
-            />
-
-            <ActionBtn
-              onClick={handleSave}
-              icon={Upload}
-              label="Save Marks"
-              className="border-indigo-500/40 bg-indigo-500/20 text-indigo-300"
-            />
-
+      {/* Marks Entry Table */}
+      <GlassCard className="overflow-hidden">
+        <div className="flex items-center justify-between border-b border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3.5">
+          <div className="flex items-center gap-2">
+            <Users className="h-4 w-4 text-[#356B9A]" />
+            <div>
+              <h3 className="text-sm font-semibold text-[#172B45]">Student Marks Entry</h3>
+              <p className="font-mono text-xs text-[#64748B]">{draftRows.length} records loaded</p>
+            </div>
           </div>
-
+          <span className={`inline-flex rounded border px-2.5 py-0.5 text-xs font-semibold ${EXAM_BADGE_COLORS[examType] || ''}`}>
+            {EXAM_LABELS[examType]}
+          </span>
         </div>
-      </Panel>
 
-    </div>
+        <div className="overflow-x-auto">
+          <table className="min-w-full border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC]">
+                {['#', 'Student', 'Marks Obtained', 'Grade', 'Status', 'Remarks'].map((h) => (
+                  <th key={h} className="px-5 py-3 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {draftRows.map((row, idx) => (
+                <tr key={row.id} className="ent-table-row">
+                  <td className="px-5 py-3 font-mono text-xs text-[#94A3B8]">{idx + 1}</td>
+                  <td className="px-5 py-3">
+                    <p className="font-semibold text-[#172B45]">
+                      {row.first_name} {row.last_name}
+                    </p>
+                    <p className="font-mono text-xs text-[#64748B]">{row.student_code}</p>
+                  </td>
+                  <td className="px-5 py-3">
+                    <input
+                      type="number"
+                      disabled={Boolean(row.locked)}
+                      value={row.marksObtained}
+                      onChange={(e) => updateDraft(row.id, { marksObtained: e.target.value })}
+                      className="w-24 rounded-md border border-[#CBD5E1] bg-white px-2.5 py-1.5 font-mono text-sm text-[#172B45] focus:border-[#356B9A] focus:outline-none focus:ring-1 focus:ring-[#356B9A]/30 disabled:opacity-50"
+                    />
+                  </td>
+                  <td className="px-5 py-3">
+                    <span className={`inline-flex rounded border px-2 py-0.5 font-mono text-xs font-bold ${gradeColorClass(row.grade)}`}>
+                      {row.grade || '—'}
+                    </span>
+                  </td>
+                  <td className="px-5 py-3">
+                    <span className={row.status === 'pass' ? 'status-success' : 'status-danger'}>
+                      {row.status}
+                    </span>
+                  </td>
+                  <td className="px-5 py-3">
+                    <input
+                      disabled={Boolean(row.locked)}
+                      value={row.remarks}
+                      onChange={(e) => updateDraft(row.id, { remarks: e.target.value })}
+                      placeholder="Optional remarks"
+                      className="ent-input py-1.5 text-xs"
+                    />
+                  </td>
+                </tr>
+              ))}
+              {!draftRows.length && (
+                <tr>
+                  <td colSpan={6} className="py-10 text-center text-sm text-[#64748B]">
+                    No result rows match the current filter selection.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="flex justify-end gap-2 border-t border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3.5">
+          <Button variant="outline" size="sm" icon={RefreshCw} onClick={refresh}>Refresh</Button>
+          <Button variant="primary" size="sm" icon={Upload} loading={saving} onClick={handleSave}>
+            Save Marks
+          </Button>
+        </div>
+      </GlassCard>
+    </motion.div>
   );
 }

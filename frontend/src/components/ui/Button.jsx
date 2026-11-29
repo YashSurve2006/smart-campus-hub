@@ -1,76 +1,59 @@
-/**
- * Button v2.1 — CONTRAST REBALANCE
- *
- * Key changes:
- * - Primary: shadow amplified (0.25→0.40 opacity, spread wider)
- * - Primary hover: stronger glow (0.35→0.50)
- * - Ghost: border lifted /[0.08]→/[0.11], text slate-300→slate-200
- * - Outline: border and bg opacity up for visible separation
- * - Danger/Success: text brightened one step
- * - All variants: hover translate-y increased -0.5→-1 for more lift feel
- * - No new variants or size changes
- */
+import { motion } from 'framer-motion';
 import { Loader2 } from 'lucide-react';
 
 const VARIANTS = {
   primary:
-    'bg-gradient-to-r from-indigo-600 to-violet-600 text-white ' +
-    /* AMPLIFIED shadow — clear CTA separation */
-    'shadow-[0_4px_20px_rgba(99,102,241,0.40),0_1px_4px_rgba(0,0,0,0.35)] ' +
-    'hover:from-indigo-500 hover:to-violet-500 ' +
-    'hover:shadow-[0_8px_28px_rgba(99,102,241,0.50),0_2px_8px_rgba(0,0,0,0.40)] ' +
-    'hover:-translate-y-1 active:translate-y-0 ' +                 /* more lift */
-    'focus-visible:ring-indigo-500 ' +
-    'border border-indigo-500/30',
+    'bg-[#172B45] text-white border border-[#172B45] shadow-sm ' +
+    'hover:bg-[#102238] hover:border-[#102238] hover:shadow-md ' +
+    'focus-visible:ring-[#356B9A] active:scale-[0.98]',
 
   secondary:
-    'bg-gradient-to-r from-slate-700/80 to-slate-600/80 text-white ' +
-    'backdrop-blur border border-white/[0.12] shadow-md ' +
-    'hover:from-slate-600/90 hover:to-slate-500/90 hover:border-white/[0.18] ' +
-    'hover:-translate-y-1 active:translate-y-0 ' +
-    'focus-visible:ring-slate-500',
+    'bg-[#356B9A] text-white border border-[#356B9A] shadow-sm ' +
+    'hover:bg-[#2B5880] hover:border-[#2B5880] hover:shadow-md ' +
+    'focus-visible:ring-[#356B9A] active:scale-[0.98]',
 
-  /* REBALANCED: ghost now legible — brighter border + text */
-  ghost:
-    'border border-white/[0.11] bg-white/[0.06] text-slate-200 backdrop-blur ' +
-    'hover:bg-white/[0.10] hover:text-white hover:border-white/[0.18] ' +
-    'hover:-translate-y-1 active:translate-y-0 ' +
-    'focus-visible:ring-white/30',
+  teal:
+    'bg-[#279B91] text-white border border-[#279B91] shadow-sm ' +
+    'hover:bg-[#1D7A71] hover:border-[#1D7A71] hover:shadow-md ' +
+    'focus-visible:ring-[#279B91] active:scale-[0.98]',
 
-  /* REBALANCED: outline — border and bg lifted for visibility */
+  violet:
+    'bg-[#8067B8] text-white border border-[#8067B8] shadow-sm ' +
+    'hover:bg-[#6A52A0] hover:border-[#6A52A0] hover:shadow-md ' +
+    'focus-visible:ring-[#8067B8] active:scale-[0.98]',
+
   outline:
-    'border border-indigo-500/[0.40] bg-indigo-500/[0.10] text-indigo-200 backdrop-blur ' +
-    'hover:bg-indigo-500/[0.18] hover:border-indigo-500/[0.60] hover:text-indigo-100 ' +
-    'hover:shadow-lg hover:shadow-indigo-500/20 hover:-translate-y-1 active:translate-y-0 ' +
-    'focus-visible:ring-indigo-500',
+    'bg-white text-[#172B45] border border-[#CBD5E1] shadow-sm ' +
+    'hover:bg-[#F6F7FA] hover:border-[#94A3B8] hover:shadow ' +
+    'focus-visible:ring-[#356B9A] active:scale-[0.98]',
 
-  /* REBALANCED: danger text brightened */
+  ghost:
+    'bg-transparent text-[#475569] border border-transparent ' +
+    'hover:bg-[#F1F5F9] hover:text-[#172B45] ' +
+    'focus-visible:ring-[#356B9A] active:scale-[0.98]',
+
   danger:
-    'border border-rose-500/[0.28] bg-rose-500/[0.09] text-rose-300 backdrop-blur ' +
-    'hover:bg-rose-500/[0.16] hover:border-rose-500/[0.48] hover:text-rose-200 ' +
-    'hover:-translate-y-1 active:translate-y-0 ' +
-    'focus-visible:ring-rose-500',
+    'bg-[#FBEFEF] text-[#C74646] border border-[#EBBDBD] shadow-sm ' +
+    'hover:bg-[#C74646] hover:text-white hover:border-[#C74646] hover:shadow ' +
+    'focus-visible:ring-[#C74646] active:scale-[0.98]',
 
-  /* REBALANCED: success text brightened */
   success:
-    'border border-emerald-500/[0.28] bg-emerald-500/[0.09] text-emerald-300 backdrop-blur ' +
-    'hover:bg-emerald-500/[0.16] hover:border-emerald-500/[0.48] hover:text-emerald-200 ' +
-    'hover:-translate-y-1 active:translate-y-0 ' +
-    'focus-visible:ring-emerald-500',
+    'bg-[#EBF5F0] text-[#27845D] border border-[#B7DFCC] shadow-sm ' +
+    'hover:bg-[#27845D] hover:text-white hover:border-[#27845D] hover:shadow ' +
+    'focus-visible:ring-[#27845D] active:scale-[0.98]',
 
   gradient:
-    'bg-gradient-to-r from-cyan-500 via-blue-500 to-indigo-600 text-white ' +
-    'shadow-[0_4px_20px_rgba(59,130,246,0.35)] border border-blue-400/20 ' +
-    'hover:shadow-[0_8px_28px_rgba(59,130,246,0.45)] hover:-translate-y-1 active:translate-y-0 ' +
-    'focus-visible:ring-blue-500',
+    'bg-gradient-to-r from-[#172B45] to-[#356B9A] text-white border border-[#172B45] shadow-sm ' +
+    'hover:from-[#102238] hover:to-[#2B5880] hover:shadow-md ' +
+    'focus-visible:ring-[#356B9A] active:scale-[0.98]',
 };
 
 const SIZES = {
-  xs: 'h-7  px-3   text-xs  gap-1.5 rounded-lg',
-  sm: 'h-8  px-3.5 text-xs  gap-2   rounded-xl',
-  md: 'h-10 px-4   text-sm  gap-2   rounded-xl',
-  lg: 'h-11 px-5   text-sm  gap-2.5 rounded-xl',
-  xl: 'h-12 px-6   text-base gap-3  rounded-2xl',
+  xs: 'h-7 px-2.5 text-xs gap-1.5 rounded-[5px]',
+  sm: 'h-8 px-3.5 text-xs gap-1.5 rounded-md',
+  md: 'h-9 px-4 text-sm gap-2 rounded-md',
+  lg: 'h-10 px-5 text-sm gap-2 rounded-md',
+  xl: 'h-11 px-6 text-sm gap-2.5 rounded-md',
 };
 
 export function Button({
@@ -88,21 +71,20 @@ export function Button({
   const base = [
     'inline-flex items-center justify-center font-semibold',
     'transition-all duration-200',
-    'active:scale-[0.97]',
-    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2',
-    'disabled:opacity-40 disabled:pointer-events-none disabled:cursor-not-allowed',
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[#F3F5F9]',
+    'disabled:opacity-50 disabled:pointer-events-none disabled:cursor-not-allowed',
     'select-none',
   ].join(' ');
 
   const variantClass = VARIANTS[variant] || VARIANTS.primary;
   const sizeClass = SIZES[size] || SIZES.md;
+  const noShadow = variant === 'ghost' ? 'shadow-none' : '';
 
   return (
     <button
       type={type}
       disabled={disabled || loading}
-      className={`${base} ${variantClass} ${sizeClass} ${className}`}
-      style={{ '--tw-ring-offset-color': 'var(--bg-canvas)' }}
+      className={`${base} ${noShadow} ${variantClass} ${sizeClass} ${className}`}
       {...props}
     >
       {loading ? (
@@ -111,9 +93,7 @@ export function Button({
         <Icon className="h-4 w-4 shrink-0" />
       ) : null}
       {children}
-      {IconRight && !loading && (
-        <IconRight className="h-4 w-4 shrink-0" />
-      )}
+      {IconRight && !loading && <IconRight className="h-4 w-4 shrink-0" />}
     </button>
   );
 }

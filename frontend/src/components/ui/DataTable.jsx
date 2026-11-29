@@ -1,71 +1,57 @@
-/**
- * DataTable v2 — Premium Enterprise Data Experience
- * White-alpha glass container, command-bar search, floating controls,
- * animated rows with stagger, premium empty state, pagination UI,
- * sticky header with gradient backdrop.
- */
 import { useState, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Inbox, Search, X, ChevronLeft, ChevronRight, SlidersHorizontal } from 'lucide-react';
+import { Inbox, Search, X, ChevronLeft, ChevronRight, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { TableSkeleton } from './Skeleton';
 
-/* ── Premium empty state ── */
 function TableEmpty({ icon: Icon = Inbox, message = 'No data found', sub, onClearSearch }) {
   return (
-    <motion.tr>
+    <tr>
       <td colSpan={99}>
-        <motion.div
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3 }}
-          className="flex flex-col items-center gap-4 py-20"
-        >
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-white/[0.07] bg-white/[0.03]">
-            <Icon className="h-8 w-8 text-slate-600" />
+        <div className="flex flex-col items-center gap-3 py-14 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-[#E2E8F0] bg-[#F6F7FA]">
+            <Icon className="h-5 w-5 text-[#64748B]" />
           </div>
-          <div className="text-center">
-            <p className="text-sm font-semibold text-slate-400">{message}</p>
-            {sub && <p className="mt-1 text-xs text-slate-600">{sub}</p>}
+          <div>
+            <p className="text-sm font-semibold text-[#172B45]">{message}</p>
+            {sub && <p className="mt-1 text-xs text-[#64748B]">{sub}</p>}
           </div>
           {onClearSearch && (
             <button
               type="button"
               onClick={onClearSearch}
-              className="flex items-center gap-2 rounded-xl border border-indigo-500/25 bg-indigo-500/[0.08] px-3 py-2 text-xs font-semibold text-indigo-300 transition hover:bg-indigo-500/[0.15]"
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#172B45] transition-colors hover:bg-[#F6F7FA]"
             >
               <X className="h-3.5 w-3.5" />
               Clear search
             </button>
           )}
-        </motion.div>
+        </div>
       </td>
-    </motion.tr>
+    </tr>
   );
 }
 
-/* ── Pagination ── */
 function Pagination({ page, totalPages, onPage, total, pageSize }) {
   if (totalPages <= 1) return null;
   const from = (page - 1) * pageSize + 1;
   const to = Math.min(page * pageSize, total);
 
   return (
-    <div className="flex items-center justify-between border-t border-white/[0.05] px-5 py-3.5">
-      <span className="text-xs text-slate-600">
-        {from}–{to} of {total}
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E8F0] bg-[#F6F7FA] px-4 py-3">
+      <span className="font-mono text-xs text-[#64748B] tabular-nums">
+        Showing <span className="font-semibold text-[#172B45]">{from}–{to}</span> of {total}
       </span>
       <div className="flex items-center gap-1">
         <button
           type="button"
           onClick={() => onPage(page - 1)}
           disabled={page <= 1}
-          className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition hover:bg-white/[0.07] hover:text-white disabled:pointer-events-none disabled:opacity-30"
+          aria-label="Previous page"
+          className="flex h-7 w-7 items-center justify-center rounded-md border border-[#CBD5E1] bg-white text-[#475569] transition-colors hover:bg-[#EAF3FB] hover:text-[#172B45] disabled:pointer-events-none disabled:opacity-40"
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
-        {/* Page pills */}
         {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-          const p = totalPages <= 5 ? i + 1 : page <= 3 ? i + 1 : page + i - 2;
+          const p = totalPages <= 5 ? i + 1 : page <= 3 ? i + 1 : Math.min(totalPages - 4 + i, page + i - 2);
           if (p < 1 || p > totalPages) return null;
           return (
             <button
@@ -73,10 +59,10 @@ function Pagination({ page, totalPages, onPage, total, pageSize }) {
               type="button"
               onClick={() => onPage(p)}
               className={[
-                'flex h-7 w-7 items-center justify-center rounded-lg text-xs font-bold transition',
+                'flex h-7 min-w-[28px] items-center justify-center rounded-md border px-1.5 font-mono text-xs font-semibold transition-all',
                 p === page
-                  ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/25'
-                  : 'text-slate-500 hover:bg-white/[0.07] hover:text-white',
+                  ? 'border-[#172B45] bg-[#172B45] text-white shadow-sm'
+                  : 'border-[#CBD5E1] bg-white text-[#475569] hover:bg-[#EAF3FB] hover:text-[#172B45]',
               ].join(' ')}
             >
               {p}
@@ -87,7 +73,8 @@ function Pagination({ page, totalPages, onPage, total, pageSize }) {
           type="button"
           onClick={() => onPage(page + 1)}
           disabled={page >= totalPages}
-          className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition hover:bg-white/[0.07] hover:text-white disabled:pointer-events-none disabled:opacity-30"
+          aria-label="Next page"
+          className="flex h-7 w-7 items-center justify-center rounded-md border border-[#CBD5E1] bg-white text-[#475569] transition-colors hover:bg-[#EAF3FB] hover:text-[#172B45] disabled:pointer-events-none disabled:opacity-40"
         >
           <ChevronRight className="h-4 w-4" />
         </button>
@@ -109,7 +96,7 @@ export function DataTable({
   tableClassName = '',
   skeletonRows = 5,
   searchable = false,
-  searchPlaceholder = 'Search…',
+  searchPlaceholder = 'Search records…',
   pageSize = 20,
   title,
   titleIcon: TitleIcon,
@@ -117,8 +104,9 @@ export function DataTable({
 }) {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  const [sortKey, setSortKey] = useState(null);
+  const [sortDir, setSortDir] = useState('asc');
 
-  /* Client-side search */
   const filtered = useMemo(() => {
     if (!search) return rows;
     const q = search.toLowerCase();
@@ -130,12 +118,43 @@ export function DataTable({
     );
   }, [rows, search, columns]);
 
-  /* Pagination */
-  const totalPages = Math.ceil(filtered.length / pageSize);
-  const paginated = filtered.slice((page - 1) * pageSize, page * pageSize);
+  const sorted = useMemo(() => {
+    if (!sortKey) return filtered;
+    const col = columns.find((c) => c.key === sortKey);
+    return [...filtered].sort((a, b) => {
+      const av = col?.sortValue ? col.sortValue(a) : a[sortKey];
+      const bv = col?.sortValue ? col.sortValue(b) : b[sortKey];
+      if (av == null && bv == null) return 0;
+      if (av == null) return 1;
+      if (bv == null) return -1;
+      const cmp =
+        typeof av === 'number' && typeof bv === 'number'
+          ? av - bv
+          : String(av).localeCompare(String(bv), undefined, { numeric: true });
+      return sortDir === 'asc' ? cmp : -cmp;
+    });
+  }, [filtered, sortKey, sortDir, columns]);
+
+  const totalPages = Math.ceil(sorted.length / pageSize);
+  const paginated = sorted.slice((page - 1) * pageSize, page * pageSize);
 
   function handleSearch(val) {
     setSearch(val);
+    setPage(1);
+  }
+
+  function toggleSort(col) {
+    if (!col.sortable) return;
+    if (sortKey === col.key) {
+      if (sortDir === 'asc') setSortDir('desc');
+      else {
+        setSortKey(null);
+        setSortDir('asc');
+      }
+    } else {
+      setSortKey(col.key);
+      setSortDir('asc');
+    }
     setPage(1);
   }
 
@@ -144,40 +163,39 @@ export function DataTable({
   return (
     <div
       className={[
-        'overflow-hidden rounded-2xl border border-white/[0.08] backdrop-blur-2xl',
+        'overflow-hidden rounded-lg border border-[#E2E8F0] bg-white',
         className,
       ].join(' ')}
-      style={{
-        background: 'rgba(255,255,255,0.03)',
-        boxShadow: '0 1px 0 rgba(255,255,255,0.05) inset, 0 8px 32px rgba(0,0,0,0.3)',
-      }}
+      style={{ boxShadow: 'var(--shadow-card)' }}
     >
-      {/* ── Command bar ── */}
       {(title || searchable || actions) && (
-        <div className="flex flex-col gap-3 border-b border-white/[0.06] px-5 py-4 sm:flex-row sm:items-center">
-          {/* Title */}
+        <div className="flex flex-col gap-3 border-b border-[#E2E8F0] bg-white px-4 py-3.5 sm:flex-row sm:items-center">
           {title && (
-            <div className="flex items-center gap-2 shrink-0">
-              {TitleIcon && <TitleIcon className="h-4 w-4 text-indigo-400" />}
-              <span className="text-sm font-bold text-white">{title}</span>
+            <div className="flex shrink-0 items-center gap-2.5">
+              {TitleIcon && (
+                <div className="flex h-7 w-7 items-center justify-center rounded-md border border-[#C5D9EB] bg-[#EAF3FB]">
+                  <TitleIcon className="h-3.5 w-3.5 text-[#356B9A]" />
+                </div>
+              )}
+              <span className="text-sm font-bold text-[#172B45]">{title}</span>
             </div>
           )}
 
-          {/* Search bar */}
           {searchable && (
             <div className="relative flex-1 sm:max-w-xs">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-600" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]" />
               <input
                 value={search}
                 onChange={(e) => handleSearch(e.target.value)}
                 placeholder={searchPlaceholder}
-                className="ent-input pl-9 py-2 text-xs"
+                className="ent-input py-1.5 pl-8 pr-7 text-xs"
               />
               {search && (
                 <button
                   type="button"
                   onClick={() => handleSearch('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-600 hover:text-slate-300 transition"
+                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#172B45]"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -185,10 +203,9 @@ export function DataTable({
             </div>
           )}
 
-          {/* Row count + actions */}
-          <div className="ml-auto flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
             {filtered.length !== rows.length && (
-              <span className="text-[11px] text-slate-600">
+              <span className="rounded border border-[#E2E8F0] bg-[#F6F7FA] px-2 py-0.5 font-mono text-[11px] font-medium text-[#64748B]">
                 {filtered.length} of {rows.length}
               </span>
             )}
@@ -197,83 +214,80 @@ export function DataTable({
         </div>
       )}
 
-      {/* ── Table ── */}
       <div className="overflow-x-auto scrollbar-thin">
-        <table className={`min-w-full text-left text-sm ${tableClassName}`}>
-          {/* Sticky header */}
+        <table className={`min-w-full border-collapse text-left text-sm ${tableClassName}`}>
           <thead>
-            <tr>
+            <tr className="ent-table-header">
               {columns.map((col) => (
                 <th
                   key={col.key}
+                  onClick={col.sortable ? () => toggleSort(col) : undefined}
+                  style={{ width: col.width }}
                   className={[
-                    'ent-table-header sticky top-0 z-10 px-5 py-3.5',
-                    'border-b border-white/[0.05]',
+                    'sticky top-0 z-10 bg-[#F6F7FA] px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]',
+                    col.sortable ? 'cursor-pointer select-none hover:text-[#172B45]' : '',
                     col.headerClass || '',
                   ].join(' ')}
-                  style={{
-                    width: col.width,
-                    background: 'rgba(255,255,255,0.025)',
-                    backdropFilter: 'blur(16px)',
-                  }}
                 >
-                  {col.label}
+                  <span className="inline-flex items-center gap-1.5">
+                    {col.label}
+                    {col.sortable &&
+                      (sortKey === col.key ? (
+                        sortDir === 'asc' ? (
+                          <ArrowUp className="h-3 w-3 text-[#356B9A]" />
+                        ) : (
+                          <ArrowDown className="h-3 w-3 text-[#356B9A]" />
+                        )
+                      ) : (
+                        <ArrowUpDown className="h-3 w-3 opacity-40" />
+                      ))}
+                  </span>
                 </th>
               ))}
             </tr>
           </thead>
 
-          {/* Body */}
           <tbody>
-            <AnimatePresence mode="popLayout">
-              {paginated.length > 0 ? (
-                paginated.map((row, i) => (
-                  <motion.tr
-                    key={row[rowKey] ?? i}
-                    initial={{ opacity: 0, y: 4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.2, delay: i * 0.025 }}
-                    onClick={onRowClick ? () => onRowClick(row) : undefined}
-                    className={[
-                      'group border-t border-white/[0.04] transition-colors duration-150',
-                      'hover:bg-white/[0.03]',
-                      onRowClick ? 'cursor-pointer' : '',
-                    ].join(' ')}
-                  >
-                    {columns.map((col) => (
-                      <td
-                        key={col.key}
-                        className={[
-                          'ent-table-cell px-5 py-3.5 text-sm text-slate-300',
-                          'group-hover:text-slate-200',
-                          col.cellClass || '',
-                        ].join(' ')}
-                      >
-                        {col.render ? col.render(row, i) : (row[col.key] ?? '—')}
-                      </td>
-                    ))}
-                  </motion.tr>
-                ))
-              ) : (
-                <TableEmpty
-                  icon={emptyIcon}
-                  message={search ? `No results for "${search}"` : emptyMessage}
-                  sub={search ? undefined : emptySub}
-                  onClearSearch={search ? () => handleSearch('') : undefined}
-                />
-              )}
-            </AnimatePresence>
+            {paginated.length > 0 ? (
+              paginated.map((row, i) => (
+                <tr
+                  key={row[rowKey] ?? i}
+                  onClick={onRowClick ? () => onRowClick(row) : undefined}
+                  className={[
+                    'ent-table-row',
+                    onRowClick ? 'cursor-pointer' : '',
+                  ].join(' ')}
+                >
+                  {columns.map((col) => (
+                    <td
+                      key={col.key}
+                      className={[
+                        'ent-table-cell',
+                        col.cellClass || '',
+                      ].join(' ')}
+                    >
+                      {col.render ? col.render(row, i) : (row[col.key] ?? '—')}
+                    </td>
+                  ))}
+                </tr>
+              ))
+            ) : (
+              <TableEmpty
+                icon={emptyIcon}
+                message={search ? `No results for "${search}"` : emptyMessage}
+                sub={search ? undefined : emptySub}
+                onClearSearch={search ? () => handleSearch('') : undefined}
+              />
+            )}
           </tbody>
         </table>
       </div>
 
-      {/* ── Pagination ── */}
       <Pagination
         page={page}
         totalPages={totalPages}
         onPage={setPage}
-        total={filtered.length}
+        total={sorted.length}
         pageSize={pageSize}
       />
     </div>

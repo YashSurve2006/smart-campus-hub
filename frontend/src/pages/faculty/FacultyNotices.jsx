@@ -1,83 +1,99 @@
-/**
- * FacultyNotices — Enterprise upgrade.
- * Previous: text-slate-900 headings, border-slate-200/bg-white/90 inputs, 
- *           hub-teal/amber-800 badge colors — full light theme.
- * Now: dark ent-input form, priority badges using status utilities,
- *      notice card with target/category/priority chips, search bar darkened,
- *      skeleton loading, PageHeader, char counter for body.
- */
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'react-toastify';
-import { Megaphone, Search, Plus, X, Clock, Send } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Megaphone, Search, Plus, X, Clock, Send, AlertTriangle, Info, Bell } from 'lucide-react';
 import api from '../../services/api';
 import { GlassCard } from '../../components/ui/GlassCard';
 import { Button } from '../../components/ui/Button';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Skeleton } from '../../components/ui/Skeleton';
-import { Orb, GridTexture, fadeUp } from '../../utils/animations';
+import { EmptyState } from '../../components/ui/EmptyState';
 
-/* ── Priority badge ── */
+const PRIORITY_CONFIG = {
+  urgent: {
+    cls: 'bg-[#FBEFEF] text-[#C74646] border-[#EBBDBD]',
+    dot: '#C74646',
+    stripe: 'border-l-[#C74646]',
+    icon: AlertTriangle,
+  },
+  high: {
+    cls: 'bg-[#FDF6E9] text-[#9A6B16] border-[#F0D9A8]',
+    dot: '#D69E36',
+    stripe: 'border-l-[#D69E36]',
+    icon: Bell,
+  },
+  normal: {
+    cls: 'bg-[#EAF6F4] text-[#279B91] border-[#A7DDD9]',
+    dot: '#279B91',
+    stripe: 'border-l-[#279B91]',
+    icon: Info,
+  },
+};
+
 function PriorityBadge({ priority }) {
-  const map = {
-    urgent: 'bg-rose-500/15 text-rose-400 border-rose-500/25',
-    high: 'bg-amber-500/15 text-amber-400 border-amber-500/25',
-    normal: 'bg-slate-700/40 text-slate-500 border-slate-700/40',
-  };
+  const cfg = PRIORITY_CONFIG[priority] || PRIORITY_CONFIG.normal;
+  const Icon = cfg.icon;
   return (
-    <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide ${map[priority] || map.normal}`}>
+    <span className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-semibold uppercase ${cfg.cls}`}>
+      <Icon className="h-3 w-3" />
       {priority}
     </span>
   );
 }
 
-/* ── Target badge ── */
 function TargetBadge({ role }) {
-  const map = {
-    all: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/20',
-    student: 'bg-blue-500/15 text-blue-400 border-blue-500/20',
-    faculty: 'bg-violet-500/15 text-violet-400 border-violet-500/20',
-  };
   return (
-    <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide ${map[role] || map.all}`}>
+    <span className="inline-flex rounded border border-[#C5D9EB] bg-[#EAF3FB] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#356B9A]">
       {role === 'all' ? 'Everyone' : role}
     </span>
   );
 }
 
-/* ── Notice card ── */
 function NoticeCard({ notice, index }) {
+  const cfg = PRIORITY_CONFIG[notice.priority] || PRIORITY_CONFIG.normal;
+
   return (
     <motion.div
-      initial={{ opacity: 0, y: 6 }}
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: index * 0.04 }}
-      className="group rounded-2xl border border-slate-800/60 bg-slate-900/50 p-4 transition-all hover:border-indigo-500/20 hover:bg-indigo-500/[0.02]"
+      transition={{ duration: 0.3, delay: index * 0.05 }}
     >
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-sm font-semibold text-slate-200 group-hover:text-white transition leading-snug">
-          {notice.title}
-        </p>
-        <PriorityBadge priority={notice.priority} />
-      </div>
-      <p className="mt-1 text-xs text-slate-500 line-clamp-2">{notice.body}</p>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <TargetBadge role={notice.target_role} />
-        {notice.notice_category && (
-          <span className="rounded-full border border-slate-700/40 bg-slate-700/30 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-slate-500">
-            {notice.notice_category}
+      <GlassCard
+        className={`border-l-4 p-4 transition-all hover:shadow-elevated ${cfg.stripe}`}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0 flex-1">
+            <div
+              className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full"
+              style={{ backgroundColor: `${cfg.dot}20`, color: cfg.dot }}
+            >
+              {(() => { const Icon = cfg.icon; return <Icon className="h-3.5 w-3.5" />; })()}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-[#172B45] leading-snug">{notice.title}</p>
+              <p className="mt-1.5 text-sm text-[#475569] line-clamp-2">{notice.body}</p>
+            </div>
+          </div>
+          <PriorityBadge priority={notice.priority} />
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#F1F5F9] pt-2.5">
+          <TargetBadge role={notice.target_role} />
+          {notice.notice_category && (
+            <span className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#64748B]">
+              {notice.notice_category}
+            </span>
+          )}
+          <span className="ml-auto inline-flex items-center gap-1 font-mono text-xs text-[#94A3B8]">
+            <Clock className="h-3.5 w-3.5" />
+            {new Date(notice.created_at).toLocaleDateString()}
           </span>
-        )}
-        <span className="ml-auto flex items-center gap-1 text-[10px] text-slate-600">
-          <Clock className="h-3 w-3" />
-          {new Date(notice.created_at).toLocaleDateString()}
-        </span>
-      </div>
+        </div>
+      </GlassCard>
     </motion.div>
   );
 }
 
-/* ── Compose form ── */
 const EMPTY = { title: '', body: '', targetRole: 'all', noticeCategory: 'general', priority: 'normal' };
 
 export default function FacultyNotices() {
@@ -87,7 +103,6 @@ export default function FacultyNotices() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [showForm, setShowForm] = useState(false);
-  const searchRef = useRef(null);
 
   const load = useCallback(async () => {
     try {
@@ -100,7 +115,7 @@ export default function FacultyNotices() {
 
   useEffect(() => {
     setLoading(true);
-    const t = setTimeout(load, search ? 350 : 0);
+    const t = setTimeout(load, search ? 250 : 0);
     return () => clearTimeout(t);
   }, [load]);
 
@@ -126,107 +141,118 @@ export default function FacultyNotices() {
     }
   }
 
+  const urgentCount = notices.filter((n) => n.priority === 'urgent').length;
+  const highCount = notices.filter((n) => n.priority === 'high').length;
+
   return (
-    <div className="relative space-y-8">
-      <Orb className="h-80 w-80 -left-20 -top-16 bg-violet-600/10" />
-      <Orb className="h-64 w-64 right-0 top-24 bg-indigo-600/8" />
-      <GridTexture />
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4 }}
+      className="space-y-6"
+    >
+      <PageHeader
+        breadcrumb="Faculty · Communications"
+        title="Department & Campus Notices"
+        subtitle="Publish official announcements targeted to students, faculty, or the entire campus."
+        actions={
+          <Button
+            variant={showForm ? 'outline' : 'primary'}
+            size="sm"
+            icon={showForm ? X : Plus}
+            onClick={() => setShowForm((v) => !v)}
+          >
+            {showForm ? 'Cancel' : 'Compose Notice'}
+          </Button>
+        }
+      />
 
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <PageHeader
-          breadcrumb="Faculty · Notices"
-          title="Notice Board"
-          subtitle="Broadcast to all campus, students only, or faculty only."
-        />
-        <Button
-          variant={showForm ? 'danger' : 'primary'}
-          size="sm"
-          onClick={() => setShowForm((v) => !v)}
-        >
-          {showForm ? <><X className="h-3.5 w-3.5" /> Cancel</> : <><Plus className="h-3.5 w-3.5" /> Compose</>}
-        </Button>
-      </div>
+      {/* Stats strip */}
+      {!loading && notices.length > 0 && (
+        <div className="flex flex-wrap gap-3">
+          <span className="inline-flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-sm font-semibold text-[#172B45] shadow-card">
+            <Megaphone className="h-4 w-4 text-[#356B9A]" />
+            {notices.length} Notices
+          </span>
+          {urgentCount > 0 && (
+            <span className="inline-flex items-center gap-2 rounded-lg border border-[#EBBDBD] bg-[#FBEFEF] px-3 py-2 text-sm font-semibold text-[#C74646]">
+              <AlertTriangle className="h-4 w-4" />
+              {urgentCount} Urgent
+            </span>
+          )}
+          {highCount > 0 && (
+            <span className="inline-flex items-center gap-2 rounded-lg border border-[#F0D9A8] bg-[#FDF6E9] px-3 py-2 text-sm font-semibold text-[#9A6B16]">
+              <Bell className="h-4 w-4" />
+              {highCount} High Priority
+            </span>
+          )}
+        </div>
+      )}
 
-      {/* Compose form */}
+      {/* Compose Form */}
       <AnimatePresence>
         {showForm && (
           <motion.div
-            key="compose"
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
+            initial={{ opacity: 0, y: -12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
             transition={{ duration: 0.3 }}
-            style={{ overflow: 'hidden' }}
           >
-            <GlassCard noPadding noAnimation>
-              <div className="border-b border-slate-800/60 px-5 py-4">
-                <h2 className="flex items-center gap-2 text-sm font-bold text-white">
-                  <Megaphone className="h-4 w-4 text-violet-400" /> Compose Notice
+            <GlassCard>
+              <div className="border-b border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3.5">
+                <h2 className="flex items-center gap-2 text-sm font-semibold text-[#172B45]">
+                  <Megaphone className="h-4 w-4 text-[#356B9A]" /> Compose New Notice
                 </h2>
               </div>
+
               <form className="space-y-4 p-5" onSubmit={submit}>
-                {/* Title */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    Title *
-                  </label>
+                <div>
+                  <label className="ent-label">Notice Title *</label>
                   <input
                     required
                     {...field('title')}
-                    placeholder="e.g. Exam schedule update"
+                    placeholder="e.g., Mid-Semester Practical Examination Schedule"
                     className="ent-input"
                     maxLength={255}
                   />
                 </div>
 
-                {/* Body */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                      Details *
-                    </label>
-                    <span className="text-[10px] text-slate-600">{form.body.length}/2000</span>
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <label className="text-xs font-semibold text-[#172B45]">Announcement Details *</label>
+                    <span className="font-mono text-xs text-[#64748B]">{form.body.length}/2000</span>
                   </div>
                   <textarea
                     required
                     rows={4}
                     {...field('body')}
-                    placeholder="Detailed notice content…"
-                    className="ent-input resize-none"
+                    placeholder="Enter detailed notice instructions…"
+                    className="ent-textarea"
                     maxLength={2000}
                   />
                 </div>
 
-                {/* Row: Audience + Category + Priority */}
                 <div className="grid gap-3 sm:grid-cols-3">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                      Audience
-                    </label>
+                  <div>
+                    <label className="ent-label">Target Audience</label>
                     <select {...field('targetRole')} className="ent-select">
                       <option value="all">Everyone</option>
-                      <option value="student">Students only</option>
-                      <option value="faculty">Faculty only</option>
+                      <option value="student">Students Only</option>
+                      <option value="faculty">Faculty Only</option>
                     </select>
                   </div>
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                      Category
-                    </label>
+                  <div>
+                    <label className="ent-label">Category</label>
                     <select {...field('noticeCategory')} className="ent-select">
                       <option value="general">General</option>
                       <option value="academic">Academic</option>
                       <option value="exam">Exam</option>
                       <option value="hostel">Hostel</option>
-                      <option value="placement">Placement</option>
                       <option value="other">Other</option>
                     </select>
                   </div>
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                      Priority
-                    </label>
+                  <div>
+                    <label className="ent-label">Priority</label>
                     <select {...field('priority')} className="ent-select">
                       <option value="normal">Normal</option>
                       <option value="high">High</option>
@@ -235,74 +261,72 @@ export default function FacultyNotices() {
                   </div>
                 </div>
 
-                <Button type="submit" loading={submitting} size="md">
-                  <Send className="h-4 w-4" />
-                  Publish Notice
-                </Button>
+                {/* Priority Preview */}
+                {form.priority !== 'normal' && (
+                  <div className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium ${
+                    PRIORITY_CONFIG[form.priority]?.cls || ''
+                  }`}>
+                    {(() => { const Icon = PRIORITY_CONFIG[form.priority]?.icon; return Icon ? <Icon className="h-4 w-4" /> : null; })()}
+                    This notice will be marked as <strong className="ml-1 capitalize">{form.priority} priority</strong>
+                  </div>
+                )}
+
+                <div className="flex justify-end">
+                  <Button type="submit" loading={submitting} icon={Send}>
+                    Publish Notice
+                  </Button>
+                </div>
               </form>
             </GlassCard>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Search */}
-      <motion.div {...fadeUp(0.06)} className="relative">
-        <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500 pointer-events-none" />
-        <input
-          ref={searchRef}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search notices by title or content…"
-          className="ent-input pl-10"
-        />
-        {search && (
-          <button
-            type="button"
-            onClick={() => setSearch('')}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-600 hover:text-slate-300 transition"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        )}
-      </motion.div>
-
-      {/* Notice list */}
-      <div>
-        {loading ? (
-          <div className="space-y-3">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="rounded-2xl border border-slate-800/60 bg-slate-900/50 p-4 space-y-3">
-                <div className="flex items-center justify-between gap-4">
-                  <Skeleton className="h-4 w-48" rounded="rounded-full" />
-                  <Skeleton className="h-5 w-14" rounded="rounded-full" />
-                </div>
-                <Skeleton className="h-3 w-full" rounded="rounded-full" />
-                <Skeleton className="h-3 w-3/4" rounded="rounded-full" />
-                <div className="flex gap-2 mt-2">
-                  <Skeleton className="h-4 w-16" rounded="rounded-full" />
-                  <Skeleton className="h-4 w-20" rounded="rounded-full" />
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : notices.length > 0 ? (
-          <div className="space-y-3">
-            {notices.map((n, i) => <NoticeCard key={n.id} notice={n} index={i} />)}
-          </div>
-        ) : (
-          <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-slate-800 py-16 text-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-slate-800 bg-slate-900/40">
-              <Megaphone className="h-7 w-7 text-slate-600" />
-            </div>
-            <p className="text-sm font-semibold text-slate-400">
-              {search ? 'No notices match your search' : 'No notices published yet'}
-            </p>
-            <p className="text-xs text-slate-600">
-              {search ? 'Try different keywords' : 'Click Compose to post your first notice'}
-            </p>
-          </div>
-        )}
+      {/* Search Bar */}
+      <div className="rounded-xl border border-[#E2E8F0] bg-white p-4 shadow-card">
+        <div className="relative max-w-md">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search notices by title or content…"
+            className="ent-input pl-9 pr-8"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#172B45]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
       </div>
-    </div>
+
+      {loading ? (
+        <div className="space-y-3">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="rounded-xl border border-[#E2E8F0] bg-white p-4 space-y-2.5">
+              <Skeleton className="h-4 w-48" />
+              <Skeleton className="h-3 w-full" />
+              <Skeleton className="h-3 w-2/3" />
+            </div>
+          ))}
+        </div>
+      ) : notices.length > 0 ? (
+        <div className="space-y-3">
+          {notices.map((n, i) => (
+            <NoticeCard key={n.id} notice={n} index={i} />
+          ))}
+        </div>
+      ) : (
+        <EmptyState
+          icon={Megaphone}
+          title={search ? 'No notices match your search' : 'No notices published yet'}
+          description={search ? 'Try different keywords.' : 'Click Compose Notice to broadcast an announcement.'}
+        />
+      )}
+    </motion.div>
   );
 }

@@ -137,7 +137,21 @@ export function generateAnomalyAlert(anomaly) {
  * Generates university-level intelligence summary for admin.
  */
 export function generateUniversityInsight({ totalStudents, avgCgpa, passRate, atRiskCount, topDept }) {
-  const healthScore = Math.round(passRate * 0.5 + avgCgpa * 10 * 0.3 + (1 - atRiskCount / totalStudents) * 100 * 0.2);
+  const safeTotal = Number(totalStudents || 0);
+  if (safeTotal <= 0) {
+    return {
+      insight: 'No student result records available yet to compute university academic health.',
+      healthScore: 0,
+    };
+  }
+  const safeAtRiskRatio = Math.min(1, Number(atRiskCount || 0) / safeTotal);
+  const healthScore = Math.max(
+    0,
+    Math.min(
+      100,
+      Math.round(Number(passRate || 0) * 0.5 + Number(avgCgpa || 0) * 10 * 0.3 + (1 - safeAtRiskRatio) * 100 * 0.2)
+    )
+  );
 
   let insight = '';
   if (healthScore >= 80) {

@@ -129,6 +129,8 @@ export async function addAssignmentAttachments(assignmentId, files, userId) {
     const createdIds = [];
     const folder = 'smart-campus-hub/assignments';
 
+    if (!files || files.length === 0) return [];
+
     for (const file of files) {
         const uploadResult = await uploadToCloudinary(file.buffer, file.originalname, folder);
         const fileId = await recordFile({
@@ -157,7 +159,7 @@ export async function addAssignmentAttachments(assignmentId, files, userId) {
         `SELECT aa.*, uf.* 
      FROM assignment_attachments aa
      JOIN uploaded_files uf ON uf.id = aa.uploaded_file_id
-     WHERE aa.id IN (${createdIds.map(() => '?').join(',')})`,
+     WHERE aa.uploaded_file_id IN (${createdIds.map(() => '?').join(',')})`,
         createdIds
     );
 }

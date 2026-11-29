@@ -1,97 +1,41 @@
-/**
- * AIMetricCard — Premium floating analytics card
- * Features animated counter, trend arrow, sparkline indicator,
- * gradient glow effect, and smooth entrance animation.
- */
-
-import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
 
-function useAnimatedCounter(target, duration = 1200) {
-  const [count, setCount] = useState(0);
-  const raf = useRef(null);
-
-  useEffect(() => {
-    if (target === null || target === undefined) return;
-    const numTarget = parseFloat(target) || 0;
-    const startTime = performance.now();
-    const startValue = 0;
-
-    function tick(now) {
-      const elapsed = now - startTime;
-      const progress = Math.min(elapsed / duration, 1);
-      // Ease out cubic
-      const eased = 1 - Math.pow(1 - progress, 3);
-      const current = startValue + (numTarget - startValue) * eased;
-      setCount(current);
-      if (progress < 1) {
-        raf.current = requestAnimationFrame(tick);
-      }
-    }
-
-    raf.current = requestAnimationFrame(tick);
-    return () => { if (raf.current) cancelAnimationFrame(raf.current); };
-  }, [target, duration]);
-
-  return count;
-}
-
 const TREND_CONFIG = {
-  improving: { icon: TrendingUp, color: 'text-emerald-400', label: '↑ Improving' },
-  declining: { icon: TrendingDown, color: 'text-rose-400', label: '↓ Declining' },
-  stable: { icon: Minus, color: 'text-slate-400', label: '→ Stable' },
-  unknown: { icon: Minus, color: 'text-slate-500', label: '—' },
+  improving: { icon: TrendingUp, color: 'text-[#27845D]', label: 'Improving' },
+  declining: { icon: TrendingDown, color: 'text-[#C74646]', label: 'Declining' },
+  stable:    { icon: Minus, color: 'text-[#64748B]', label: 'Stable' },
+  unknown:   { icon: Minus, color: 'text-[#94A3B8]', label: '—' },
 };
 
 const CARD_COLORS = {
   cyan: {
-    glow: 'shadow-cyan-500/20',
-    border: 'border-cyan-500/25',
-    iconBg: 'bg-cyan-500/15',
-    iconColor: 'text-cyan-400',
-    gradient: 'from-cyan-500/10 to-transparent',
-    counter: 'text-cyan-300',
+    stripe: '#279B91',
+    iconBg: 'bg-[#EAF6F4] text-[#279B91] border-[#A8D9D5]',
   },
   indigo: {
-    glow: 'shadow-indigo-500/20',
-    border: 'border-indigo-500/25',
-    iconBg: 'bg-indigo-500/15',
-    iconColor: 'text-indigo-400',
-    gradient: 'from-indigo-500/10 to-transparent',
-    counter: 'text-white',
+    stripe: '#5965B8',
+    iconBg: 'bg-[#F0F0FC] text-[#5965B8] border-[#C0C4E8]',
   },
   emerald: {
-    glow: 'shadow-emerald-500/20',
-    border: 'border-emerald-500/25',
-    iconBg: 'bg-emerald-500/15',
-    iconColor: 'text-emerald-400',
-    gradient: 'from-emerald-500/10 to-transparent',
-    counter: 'text-emerald-300',
+    stripe: '#27845D',
+    iconBg: 'bg-[#EBF5F0] text-[#27845D] border-[#B7DFCC]',
   },
   amber: {
-    glow: 'shadow-amber-500/20',
-    border: 'border-amber-500/25',
-    iconBg: 'bg-amber-500/15',
-    iconColor: 'text-amber-400',
-    gradient: 'from-amber-500/10 to-transparent',
-    counter: 'text-amber-300',
+    stripe: '#D69E36',
+    iconBg: 'bg-[#FDF6E9] text-[#9A6B16] border-[#F0D9A8]',
   },
   rose: {
-    glow: 'shadow-rose-500/20',
-    border: 'border-rose-500/25',
-    iconBg: 'bg-rose-500/15',
-    iconColor: 'text-rose-400',
-    gradient: 'from-rose-500/10 to-transparent',
-    counter: 'text-rose-300',
+    stripe: '#C74646',
+    iconBg: 'bg-[#FBEFEF] text-[#C74646] border-[#EBBDBD]',
   },
   purple: {
-    glow: 'shadow-purple-500/20',
-    border: 'border-purple-500/25',
-    iconBg: 'bg-purple-500/15',
-    iconColor: 'text-purple-400',
-    gradient: 'from-purple-500/10 to-transparent',
-    counter: 'text-purple-300',
+    stripe: '#8067B8',
+    iconBg: 'bg-[#F3EFFA] text-[#8067B8] border-[#C8BCE0]',
+  },
+  violet: {
+    stripe: '#8067B8',
+    iconBg: 'bg-[#F3EFFA] text-[#8067B8] border-[#C8BCE0]',
   },
 };
 
@@ -101,75 +45,73 @@ export function AIMetricCard({
   suffix = '',
   prefix = '',
   icon: Icon,
-  color = 'indigo',
+  color = 'purple',
   trend,
   sub,
-  delay = 0,
   decimals = 0,
   loading = false,
 }) {
-  const animatedValue = useAnimatedCounter(loading ? 0 : parseFloat(value) || 0);
-  const cfg = CARD_COLORS[color] || CARD_COLORS.indigo;
+  const cfg = CARD_COLORS[color] || CARD_COLORS.purple;
   const trendCfg = trend ? TREND_CONFIG[trend] : null;
   const TrendIcon = trendCfg?.icon;
 
   if (loading) {
     return (
-      <div className="h-36 animate-pulse rounded-3xl border border-white/10 bg-slate-900/60" />
+      <div className="h-32 rounded-lg border border-[#E2E8F0] bg-white p-5" style={{ boxShadow: 'var(--shadow-card)' }}>
+        <div className="shimmer h-3 w-24 rounded" />
+        <div className="shimmer mt-3 h-7 w-28 rounded" />
+        <div className="shimmer mt-3 h-3 w-20 rounded" />
+      </div>
     );
   }
 
-  const displayValue = decimals > 0
-    ? animatedValue.toFixed(decimals)
-    : Math.round(animatedValue).toLocaleString();
+  const num = parseFloat(value);
+  const displayValue =
+    value === null || value === undefined || Number.isNaN(num)
+      ? '—'
+      : decimals > 0
+        ? num.toFixed(decimals)
+        : Math.round(num).toLocaleString();
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20, scale: 0.95 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ duration: 0.5, delay, ease: 'easeOut' }}
-      whileHover={{ y: -3, scale: 1.02 }}
-      className={`relative overflow-hidden rounded-3xl border backdrop-blur-xl
-        bg-slate-900/85 shadow-xl transition-all duration-300
-        ${cfg.border} ${cfg.glow}`}
+      whileHover={{ y: -2, boxShadow: '0 8px 24px rgba(23,43,69,0.10)' }}
+      transition={{ type: 'spring', stiffness: 300, damping: 22 }}
+      className="overflow-hidden rounded-lg border border-[#E2E8F0] bg-white"
+      style={{ boxShadow: 'var(--shadow-card)' }}
     >
-      {/* Corner gradient glow */}
-      <div className={`absolute -right-6 -top-6 h-28 w-28 rounded-full bg-gradient-to-br ${cfg.gradient} blur-2xl`} />
-
-      <div className="relative p-5">
-        {/* Header row */}
-        <div className="mb-3 flex items-center justify-between">
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500">{label}</p>
-          {Icon && (
-            <motion.div
-              whileHover={{ rotate: [0, -8, 8, 0], scale: 1.1 }}
-              transition={{ duration: 0.4 }}
-              className={`flex h-9 w-9 items-center justify-center rounded-xl ${cfg.iconBg}`}
-            >
-              <Icon className={`h-4.5 w-4.5 ${cfg.iconColor}`} />
-            </motion.div>
-          )}
-        </div>
-
-        {/* Value */}
-        <div className="flex items-baseline gap-1">
-          {prefix && <span className="text-lg font-semibold text-slate-400">{prefix}</span>}
-          <p className={`text-4xl font-black tracking-tight ${cfg.counter}`}>
-            {displayValue}
+      <div style={{ height: 3, backgroundColor: cfg.stripe }} />
+      <div className="p-5">
+        <div className="flex items-start justify-between gap-3">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+            {label}
           </p>
-          {suffix && <span className="text-base font-semibold text-slate-400">{suffix}</span>}
-        </div>
-
-        {/* Footer row */}
-        <div className="mt-2 flex items-center gap-2">
-          {trendCfg && TrendIcon && (
-            <div className={`flex items-center gap-1 text-[11px] font-semibold ${trendCfg.color}`}>
-              <TrendIcon className="h-3 w-3" />
-              {trendCfg.label}
+          {Icon && (
+            <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${cfg.iconBg}`}>
+              <Icon className="h-4 w-4" />
             </div>
           )}
-          {sub && <p className="text-[11px] text-slate-500">{sub}</p>}
         </div>
+
+        <div className="mt-2 flex items-baseline gap-1">
+          {prefix && <span className="text-base font-medium text-[#64748B]">{prefix}</span>}
+          <p className="font-mono text-2xl font-bold tracking-tight text-[#172B45] tabular-nums">
+            {displayValue}
+          </p>
+          {suffix && <span className="text-sm font-medium text-[#64748B]">{suffix}</span>}
+        </div>
+
+        {(trendCfg || sub) && (
+          <div className="mt-2.5 flex items-center gap-2 border-t border-[#F1F5F9] pt-2">
+            {trendCfg && TrendIcon && (
+              <span className={`inline-flex items-center gap-1 text-xs font-semibold ${trendCfg.color}`}>
+                <TrendIcon className="h-3.5 w-3.5" />
+                {trendCfg.label}
+              </span>
+            )}
+            {sub && <p className="truncate text-xs text-[#64748B]">{sub}</p>}
+          </div>
+        )}
       </div>
     </motion.div>
   );

@@ -1,10 +1,3 @@
-/**
- * SubjectHeatmap — Color-coded subject performance visualization.
- * Renders a horizontal bar chart where bar color encodes difficulty
- * (red = hard, green = easy) with pass rate overlay and tooltips.
- */
-
-import { motion } from 'framer-motion';
 import {
   ResponsiveContainer,
   BarChart,
@@ -14,15 +7,14 @@ import {
   Tooltip,
   Cell,
   ReferenceLine,
+  CartesianGrid,
 } from 'recharts';
 
-/** Returns a gradient color between red and green based on score (0–100) */
 function heatColor(score) {
-  if (score >= 75) return '#10b981'; // emerald
-  if (score >= 60) return '#0ea5e9'; // sky
-  if (score >= 45) return '#f59e0b'; // amber
-  if (score >= 30) return '#f97316'; // orange
-  return '#ef4444';                  // red
+  if (score >= 75) return '#27845D';
+  if (score >= 60) return '#356B9A';
+  if (score >= 45) return '#D69E36';
+  return '#C74646';
 }
 
 function CustomTooltip({ active, payload }) {
@@ -31,13 +23,22 @@ function CustomTooltip({ active, payload }) {
   if (!d) return null;
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-slate-900/95 p-3 shadow-2xl backdrop-blur-xl text-xs">
-      <p className="mb-1 font-bold text-white">{d.code} — {d.name}</p>
-      <p className="text-slate-400">Avg: <span className="font-semibold text-white">{d.avg_percentage}%</span></p>
-      <p className="text-slate-400">Pass rate: <span className="font-semibold text-emerald-400">{d.pass_rate}%</span></p>
-      <p className="text-slate-400">Failures: <span className="font-semibold text-rose-400">{d.failure_count}</span></p>
-      <p className="text-slate-400">
-        Difficulty: <span className="font-semibold" style={{ color: heatColor(d.heatScore) }}>
+    <div className="rounded-md border border-[#E2E8F0] bg-white p-3 text-xs shadow-elevated">
+      <p className="mb-1 font-semibold text-[#172B45]">
+        <span className="font-mono">{d.code}</span> — {d.name}
+      </p>
+      <p className="text-[#475569]">
+        Average: <span className="font-mono font-semibold text-[#172B45]">{d.avg_percentage}%</span>
+      </p>
+      <p className="text-[#475569]">
+        Pass rate: <span className="font-mono font-semibold text-[#27845D]">{d.pass_rate}%</span>
+      </p>
+      <p className="text-[#475569]">
+        Failures: <span className="font-mono font-semibold text-[#C74646]">{d.failure_count}</span>
+      </p>
+      <p className="text-[#475569]">
+        Difficulty:{' '}
+        <span className="font-semibold" style={{ color: heatColor(d.heatScore) }}>
           {d.difficultyLabel}
         </span>
       </p>
@@ -47,18 +48,17 @@ function CustomTooltip({ active, payload }) {
 
 function DifficultyLegend() {
   const items = [
-    { label: 'Very Hard', color: '#ef4444' },
-    { label: 'Hard', color: '#f97316' },
-    { label: 'Moderate', color: '#f59e0b' },
-    { label: 'Easy', color: '#0ea5e9' },
-    { label: 'Very Easy', color: '#10b981' },
+    { label: 'High Failure Risk (<45)', color: '#C74646' },
+    { label: 'Moderate (45–59)', color: '#D69E36' },
+    { label: 'Good (60–74)', color: '#356B9A' },
+    { label: 'Strong (75+)', color: '#27845D' },
   ];
   return (
-    <div className="mb-4 flex flex-wrap gap-3">
+    <div className="mb-4 flex flex-wrap gap-4">
       {items.map((item) => (
         <div key={item.label} className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />
-          <span className="text-[10px] text-slate-500">{item.label}</span>
+          <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: item.color }} />
+          <span className="text-xs text-[#64748B]">{item.label}</span>
         </div>
       ))}
     </div>
@@ -68,10 +68,9 @@ function DifficultyLegend() {
 export function SubjectHeatmap({ data = [], loading = false, height = 300 }) {
   if (loading) {
     return (
-      <div className="space-y-2">
-        {[...Array(5)].map((_, i) => (
-          <div key={i} className="h-8 animate-pulse rounded-lg bg-slate-800/60"
-            style={{ width: `${60 + Math.random() * 40}%` }} />
+      <div className="space-y-2.5">
+        {[68, 82, 54, 76, 62].map((w, i) => (
+          <div key={i} className="shimmer h-7 rounded bg-[#E2E8F0]" style={{ width: `${w}%` }} />
         ))}
       </div>
     );
@@ -79,13 +78,12 @@ export function SubjectHeatmap({ data = [], loading = false, height = 300 }) {
 
   if (!data.length) {
     return (
-      <div className="flex h-48 items-center justify-center rounded-2xl border border-white/10 bg-slate-900/50">
-        <p className="text-sm text-slate-500">No subject data available</p>
+      <div className="flex h-48 items-center justify-center rounded-md border border-dashed border-[#CBD5E1] bg-[#F8FAFC]">
+        <p className="text-sm text-[#64748B]">No subject analytics data available</p>
       </div>
     );
   }
 
-  // Sort by avg_percentage ascending (hardest first) and cap at 15
   const chartData = [...data]
     .sort((a, b) => Number(a.avg_percentage) - Number(b.avg_percentage))
     .slice(0, 15)
@@ -97,11 +95,7 @@ export function SubjectHeatmap({ data = [], loading = false, height = 300 }) {
     }));
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.5 }}
-    >
+    <div>
       <DifficultyLegend />
       <ResponsiveContainer width="100%" height={height}>
         <BarChart
@@ -109,31 +103,32 @@ export function SubjectHeatmap({ data = [], loading = false, height = 300 }) {
           layout="vertical"
           margin={{ top: 0, right: 20, left: 10, bottom: 0 }}
         >
+          <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" horizontal={false} />
           <XAxis
             type="number"
             domain={[0, 100]}
-            tick={{ fill: '#475569', fontSize: 11 }}
-            axisLine={false}
+            tick={{ fill: '#64748B', fontSize: 11 }}
+            axisLine={{ stroke: '#E2E8F0' }}
             tickLine={false}
           />
           <YAxis
             type="category"
             dataKey="code"
-            width={70}
-            tick={{ fill: '#94a3b8', fontSize: 11, fontWeight: 600 }}
+            width={72}
+            tick={{ fill: '#172B45', fontSize: 11, fontWeight: 600 }}
             axisLine={false}
             tickLine={false}
           />
-          <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(255,255,255,0.03)' }} />
-          <ReferenceLine x={40} stroke="#ef4444" strokeDasharray="3 3" strokeOpacity={0.4} />
-          <ReferenceLine x={60} stroke="#f59e0b" strokeDasharray="3 3" strokeOpacity={0.4} />
-          <Bar dataKey="avg_percentage" radius={[0, 6, 6, 0]} maxBarSize={22}>
+          <Tooltip content={<CustomTooltip />} cursor={{ fill: '#F8FAFC' }} />
+          <ReferenceLine x={40} stroke="#C74646" strokeDasharray="3 3" strokeOpacity={0.6} />
+          <ReferenceLine x={60} stroke="#D69E36" strokeDasharray="3 3" strokeOpacity={0.6} />
+          <Bar dataKey="avg_percentage" radius={[0, 4, 4, 0]} maxBarSize={20}>
             {chartData.map((entry) => (
               <Cell key={entry.code} fill={heatColor(entry.heatScore)} />
             ))}
           </Bar>
         </BarChart>
       </ResponsiveContainer>
-    </motion.div>
+    </div>
   );
 }

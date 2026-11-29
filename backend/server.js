@@ -104,6 +104,11 @@ app.use(
   express.static(path.join(__dirname, 'uploads', 'notices'), { fallthrough: true })
 );
 app.use(
+  '/api/files/local',
+  authenticate,
+  express.static(path.join(__dirname, 'uploads', 'local'), { fallthrough: true })
+);
+app.use(
   '/api/files/events',
   express.static(path.join(__dirname, 'uploads', 'events'), { fallthrough: true })
 );

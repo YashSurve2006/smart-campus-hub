@@ -2,165 +2,44 @@ import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { toast } from 'react-toastify';
 import {
-  BarChart3,
   TrendingUp,
   Bell,
   Users,
   Activity,
-  Calendar,
   CheckCircle2,
   XCircle,
+  BarChart3,
 } from 'lucide-react';
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+} from 'recharts';
 import api from '../../services/api';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { StatCard } from '../../components/cards/StatCard';
 import { GlassCard } from '../../components/ui/GlassCard';
+import { DashboardSkeleton } from '../../components/ui/Skeleton';
 
-const fadeUp = (delay = 0) => ({
-  initial: { opacity: 0, y: 18 },
-  animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.45, delay, ease: [0.25, 0.46, 0.45, 0.94] },
-});
-
-const Orb = ({ className }) => (
-  <div className={`pointer-events-none absolute rounded-full blur-3xl ${className}`} />
-);
-
-const GridTexture = ({ color = '99,102,241' }) => (
-  <div
-    className="pointer-events-none absolute inset-0 opacity-[0.025]"
-    style={{
-      backgroundImage: `linear-gradient(rgba(${color},1) 1px, transparent 1px), linear-gradient(90deg, rgba(${color},1) 1px, transparent 1px)`,
-      backgroundSize: '48px 48px',
-    }}
-  />
-);
-
-/* ── Shimmer skeleton ── */
-const Shimmer = () => (
-  <div className="space-y-5 p-4">
-    {[...Array(4)].map((_, i) => (
-      <div key={i} className="h-32 animate-pulse rounded-2xl bg-slate-800/50" />
-    ))}
-  </div>
-);
-
-/* ── Section panel wrapper ── */
-const Panel = ({ children, delay = 0, glowColor = 'from-indigo-500/15 to-purple-500/10', className = '' }) => (
-  <motion.div {...fadeUp(delay)} className={`group relative ${className}`}>
-    <div className={`absolute -inset-0.5 rounded-2xl bg-gradient-to-br ${glowColor} opacity-50 blur transition-opacity duration-500 group-hover:opacity-100`} />
-    <div className="relative rounded-2xl border border-white/10 bg-slate-900/85 p-6 backdrop-blur-xl">
-      {children}
+function ChartTooltip({ active, payload, label }) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="rounded-lg border border-[#E2E8F0] bg-white px-3.5 py-2.5 text-xs shadow-elevated">
+      <p className="mb-1 font-mono font-semibold text-[#172B45]">{label}</p>
+      {payload.map((p) => (
+        <p key={p.dataKey} className="font-mono font-semibold tabular-nums" style={{ color: p.color || '#356B9A' }}>
+          {p.name}: {p.value}
+        </p>
+      ))}
     </div>
-  </motion.div>
-);
-
-/* ── Panel header ── */
-const PanelHeader = ({ icon: Icon, iconColor, title, subtitle, badge }) => (
-  <div className="mb-5 flex items-start justify-between gap-3">
-    <div className="flex items-center gap-3">
-      <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${iconColor} ring-1 ring-white/10`}>
-        <Icon className="h-4.5 w-4.5 text-white" />
-      </div>
-      <div>
-        <h2 className="text-sm font-bold text-white">{title}</h2>
-        {subtitle && <p className="mt-0.5 text-[11px] text-slate-500">{subtitle}</p>}
-      </div>
-    </div>
-    {badge && (
-      <span className="shrink-0 rounded-full border border-white/10 bg-slate-800/70 px-2.5 py-1 text-[10px] font-semibold text-slate-400">
-        {badge}
-      </span>
-    )}
-  </div>
-);
-
-/* ── Attendance bar row ── */
-const AttBar = ({ dept, attended, total, maxTotal, index }) => {
-  const pct = total > 0 ? Math.round((Number(attended) / Number(total)) * 100) : 0;
-  const barW = total > 0 ? (Number(total) / maxTotal) * 100 : 0;
-  const isGood = pct >= 75;
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, x: -12 }}
-      animate={{ opacity: 1, x: 0 }}
-      transition={{ delay: index * 0.05 }}
-      className="group/row rounded-xl border border-white/5 bg-slate-950/40 p-3 transition-all duration-200 hover:border-white/15 hover:bg-slate-800/40"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          {isGood
-            ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-            : <XCircle className="h-3.5 w-3.5 shrink-0 text-rose-400" />}
-          <span className="truncate text-xs font-semibold text-slate-200">{dept}</span>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${isGood ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'}`}>
-            {pct}%
-          </span>
-          <span className="text-[10px] text-slate-500">{attended}/{total}</span>
-        </div>
-      </div>
-      <div className="mt-2.5 flex h-2 overflow-hidden rounded-full bg-slate-800">
-        <motion.div
-          initial={{ width: 0 }}
-          animate={{ width: `${barW}%` }}
-          transition={{ delay: index * 0.05 + 0.2, duration: 0.7, ease: 'easeOut' }}
-          className="rounded-full bg-gradient-to-r from-teal-500 to-blue-500"
-        />
-      </div>
-    </motion.div>
   );
-};
-
-/* ── Notice bar chart ── */
-const NoticeBar = ({ n, max, index }) => {
-  const h = max > 0 ? Math.max(6, (Number(n.cnt) / max) * 100) : 6;
-  return (
-    <motion.div
-      initial={{ scaleY: 0, opacity: 0 }}
-      animate={{ scaleY: 1, opacity: 1 }}
-      transition={{ delay: index * 0.015, duration: 0.4, ease: 'easeOut' }}
-      style={{ originY: 1 }}
-      className="group/bar relative flex flex-1 flex-col items-center gap-1"
-    >
-      {/* Tooltip */}
-      <div className="absolute bottom-full mb-1 hidden rounded-lg border border-white/15 bg-slate-900/95 px-2 py-1 text-[10px] font-semibold text-white shadow-xl backdrop-blur group-hover/bar:block whitespace-nowrap z-10">
-        {String(n.day).slice(5)}: {n.cnt}
-      </div>
-      <div
-        className="w-full rounded-t-sm bg-gradient-to-t from-purple-600 to-indigo-400/70 transition-all duration-200 group-hover/bar:from-purple-500 group-hover/bar:to-indigo-300"
-        style={{ height: `${h}%` }}
-      />
-    </motion.div>
-  );
-};
-
-/* ── Enrollment badge ── */
-const EnrollBadge = ({ year, month, count, index }) => {
-  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const label = `${monthNames[(month - 1) % 12]} ${year}`;
-  const intensity = Math.min(count * 15, 100);
-  return (
-    <motion.div
-      initial={{ opacity: 0, scale: 0.85 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ delay: index * 0.04 }}
-      whileHover={{ y: -3, scale: 1.06 }}
-      className="flex flex-col items-center gap-1 rounded-2xl border border-white/10 bg-slate-950/60 px-4 py-3 min-w-[72px] transition-all duration-200 hover:border-indigo-500/30 hover:bg-indigo-500/10"
-    >
-      <p className="text-lg font-black text-white">{count}</p>
-      <p className="text-[10px] font-semibold text-slate-400">{label}</p>
-      <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-slate-800">
-        <motion.div
-          initial={{ width: 0 }}
-          animate={{ width: `${intensity}%` }}
-          transition={{ delay: index * 0.04 + 0.3, duration: 0.5 }}
-          className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-purple-400"
-        />
-      </div>
-    </motion.div>
-  );
-};
+}
 
 export default function AnalyticsPage() {
   const [data, setData] = useState(null);
@@ -172,175 +51,243 @@ export default function AnalyticsPage() {
       try {
         setLoading(true);
         const { data: res } = await api.get('/analytics');
-        if (!active) return;
-        setData(res.analytics);
+        if (active) setData(res.analytics);
       } catch (e) {
-        if (!active) return;
-        toast.error(e.response?.data?.message || 'Could not load analytics');
+        if (active) toast.error(e.response?.data?.message || 'Could not load analytics');
       } finally {
         if (active) setLoading(false);
       }
     })();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, []);
 
-  if (loading) {
+  if (loading) return <DashboardSkeleton />;
+
+  if (!data) {
     return (
-      <div className="relative isolate overflow-hidden">
-        <Orb className="h-96 w-96 -left-32 top-10 bg-indigo-600/20" />
-        <Shimmer />
+      <div className="rounded-lg border border-[#EBBDBD] bg-[#FBEFEF] p-5 text-sm font-medium text-[#C74646]">
+        Could not load institutional analytics data.
       </div>
     );
   }
 
-  if (!data) {
-    return (
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-5 text-sm font-medium text-rose-300"
-      >
-        Could not load analytics data.
-      </motion.div>
-    );
-  }
-
   const maxAtt = Math.max(1, ...data.attendanceByDept.map((d) => Number(d.total || 0)));
-  const maxNotice = Math.max(1, ...data.noticesOverTime.map((n) => Number(n.cnt || 0)));
-
   const totalAttended = data.attendanceByDept.reduce((s, d) => s + Number(d.attended || 0), 0);
   const totalSessions = data.attendanceByDept.reduce((s, d) => s + Number(d.total || 0), 0);
   const overallPct = totalSessions > 0 ? Math.round((totalAttended / totalSessions) * 100) : 0;
   const totalNotices = data.noticesOverTime.reduce((s, n) => s + Number(n.cnt || 0), 0);
   const totalEnrolled = data.enrollmentTrend.reduce((s, e) => s + Number(e.new_users || 0), 0);
 
+  const noticeChartData = data.noticesOverTime.map((n) => ({
+    day: String(n.day).slice(5),
+    Notices: Number(n.cnt || 0),
+  }));
+
+  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const enrollChartData = data.enrollmentTrend.map((e) => ({
+    period: `${monthNames[(e.month - 1) % 12]} ${String(e.year).slice(2)}`,
+    Students: Number(e.new_users || 0),
+  }));
+
   return (
-    <div className="relative overflow-hidden">
-      <Orb className="h-[480px] w-[480px] -left-40 -top-20 bg-indigo-600/15" />
-      <Orb className="h-72 w-72 right-0 top-40 bg-purple-600/10" />
-      <Orb className="h-64 w-64 bottom-32 left-1/3 bg-teal-600/10" />
-      <GridTexture />
+    <div className="space-y-6">
+      <PageHeader
+        breadcrumb="Administration · Analytics"
+        title="Campus Operations Analytics"
+        subtitle="Departmental attendance compliance, notice publication velocity, and 12-month student enrollment trends."
+        accent="indigo"
+      />
 
-      <div className="space-y-7">
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="grid gap-4 sm:grid-cols-3"
+      >
+        <StatCard
+          label="Overall Attendance"
+          value={overallPct}
+          suffix="%"
+          variant="progress"
+          progress={overallPct}
+          icon={Activity}
+          color="teal"
+          index={0}
+          sub={`${totalAttended}/${totalSessions} recorded marks`}
+        />
+        <StatCard
+          label="Notices (30 Days)"
+          value={totalNotices}
+          icon={Bell}
+          color="blue"
+          index={1}
+          sub="Campus-wide announcements"
+        />
+        <StatCard
+          label="Enrollments (12 Months)"
+          value={totalEnrolled}
+          icon={Users}
+          color="indigo"
+          variant="featured"
+          index={2}
+          sub="New student registrations"
+        />
+      </motion.div>
 
-        {/* ── Header ── */}
-        <motion.div {...fadeUp(0)} className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-          <div className="relative">
-            <div className="pointer-events-none absolute -left-4 -top-4 h-20 w-48 rounded-full bg-indigo-500/10 blur-2xl" />
-            <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-500">Admin · Analytics</p>
-            <h1 className="mt-1 bg-gradient-to-r from-white via-slate-200 to-slate-400 bg-clip-text text-4xl font-black tracking-tight text-transparent">
-              Analytics
-            </h1>
-            <p className="mt-1.5 text-sm text-slate-500">Attendance mix, enrollment cadence, and notice velocity.</p>
-          </div>
-
-          {/* Top-level KPIs */}
-          <div className="flex flex-wrap gap-2">
-            {[
-              { icon: Activity, label: 'Overall att.', value: `${overallPct}%`, color: 'border-teal-500/25 bg-teal-500/10 text-teal-300' },
-              { icon: Bell, label: 'Notices (30d)', value: totalNotices, color: 'border-purple-500/25 bg-purple-500/10 text-purple-300' },
-              { icon: Users, label: 'Enrolled (12m)', value: totalEnrolled, color: 'border-blue-500/25 bg-blue-500/10 text-blue-300' },
-            ].map(({ icon: Icon, label, value, color }) => (
-              <div key={label} className={`flex items-center gap-2 rounded-xl border ${color} px-3 py-2 backdrop-blur`}>
-                <Icon className="h-3.5 w-3.5" />
-                <span className="text-xs font-medium">{label}:</span>
-                <span className="text-xs font-bold">{value}</span>
-              </div>
-            ))}
-          </div>
-        </motion.div>
-
-        {/* ── Top row ── */}
-        <div className="grid gap-5 lg:grid-cols-2">
-
-          {/* Attendance by dept */}
-          <Panel delay={0.06} glowColor="from-teal-500/15 to-blue-500/10">
-            <PanelHeader
-              icon={Activity}
-              iconColor="bg-teal-500/20"
-              title="Attendance by department"
-              subtitle="Attended vs total sessions — all time"
-              badge={`${data.attendanceByDept.length} depts`}
-            />
-            <div className="space-y-2">
-              {data.attendanceByDept.map((d, i) => (
-                <AttBar
-                  key={d.department}
-                  dept={d.department}
-                  attended={d.attended}
-                  total={d.total}
-                  maxTotal={maxAtt}
-                  index={i}
-                />
-              ))}
-              {!data.attendanceByDept.length && (
-                <div className="flex flex-col items-center gap-2 py-10">
-                  <Activity className="h-8 w-8 text-slate-700" />
-                  <p className="text-sm text-slate-500">No attendance aggregates yet.</p>
-                </div>
-              )}
+      <div className="grid gap-6 lg:grid-cols-2">
+        {/* Attendance by Department */}
+        <GlassCard variant="elevated">
+          <div className="flex items-center justify-between border-b border-[#E2E8F0] px-5 py-4">
+            <div>
+              <h2 className="card-heading">Attendance by Department</h2>
+              <p className="caption mt-0.5">
+                Attended sessions relative to total recorded entries
+              </p>
             </div>
-          </Panel>
+            <span className="badge-indigo font-mono">{data.attendanceByDept.length} Depts</span>
+          </div>
 
-          {/* Notices per day */}
-          <Panel delay={0.1} glowColor="from-purple-500/15 to-indigo-500/10">
-            <PanelHeader
-              icon={Bell}
-              iconColor="bg-purple-500/20"
-              title="Notices per day"
-              subtitle="Notice publishing cadence — last 30 days"
-              badge="30d window"
-            />
-            {data.noticesOverTime.length ? (
-              <>
-                <div className="flex h-44 items-end gap-0.5">
-                  {data.noticesOverTime.map((n, i) => (
-                    <NoticeBar key={n.day} n={n} max={maxNotice} index={i} />
-                  ))}
-                </div>
-                <div className="mt-2 flex justify-between text-[10px] text-slate-600">
-                  <span>{String(data.noticesOverTime[0]?.day || '').slice(5)}</span>
-                  <span>{String(data.noticesOverTime[data.noticesOverTime.length - 1]?.day || '').slice(5)}</span>
-                </div>
-              </>
+          <div className="space-y-3 p-5">
+            {data.attendanceByDept.length ? (
+              data.attendanceByDept.map((d, idx) => {
+                const total = Number(d.total || 0);
+                const attended = Number(d.attended || 0);
+                const pct = total > 0 ? Math.round((attended / total) * 100) : 0;
+                const barW = total > 0 ? Math.round((total / maxAtt) * 100) : 0;
+                const isGood = pct >= 75;
+
+                return (
+                  <motion.div
+                    key={d.department}
+                    initial={{ opacity: 0, x: -8 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: idx * 0.04 }}
+                    className="rounded-lg border border-[#E2E8F0] bg-[#F6F7FA] p-3.5 transition-colors hover:border-[#C5D9EB] hover:bg-white"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        {isGood ? (
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-[#27845D]" />
+                        ) : (
+                          <XCircle className="h-4 w-4 shrink-0 text-[#C74646]" />
+                        )}
+                        <span className="truncate text-sm font-semibold text-[#172B45]">
+                          {d.department}
+                        </span>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span className={isGood ? 'status-success' : 'status-danger'}>
+                          <span className="font-mono font-semibold">{pct}%</span>
+                        </span>
+                        <span className="font-mono text-xs text-[#64748B]">
+                          {attended}/{total}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-[#E2E8F0]">
+                      <motion.div
+                        initial={{ width: 0 }}
+                        animate={{ width: `${barW}%` }}
+                        transition={{ duration: 0.7, delay: idx * 0.05 }}
+                        className="h-full rounded-full"
+                        style={{ backgroundColor: isGood ? '#279B91' : '#356B9A' }}
+                      />
+                    </div>
+                  </motion.div>
+                );
+              })
             ) : (
-              <div className="flex flex-col items-center gap-2 py-10">
-                <Bell className="h-8 w-8 text-slate-700" />
-                <p className="text-sm text-slate-500">No notice activity in range.</p>
+              <p className="py-10 text-center text-sm text-[#64748B]">
+                No attendance aggregates recorded yet.
+              </p>
+            )}
+          </div>
+        </GlassCard>
+
+        {/* Notices over Time */}
+        <GlassCard variant="elevated">
+          <div className="flex items-center justify-between border-b border-[#E2E8F0] px-5 py-4">
+            <div>
+              <h2 className="card-heading">Notice Publication Velocity</h2>
+              <p className="caption mt-0.5">Daily notices published over the last 30 days</p>
+            </div>
+            <span className="status-info font-mono">30-Day Window</span>
+          </div>
+
+          <div className="p-5" style={{ height: 290 }}>
+            {noticeChartData.length ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={noticeChartData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="noticeBarGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#356B9A" stopOpacity={0.95} />
+                      <stop offset="100%" stopColor="#5965B8" stopOpacity={0.65} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                  <XAxis dataKey="day" tick={{ fill: '#64748B', fontSize: 11 }} axisLine={{ stroke: '#E2E8F0' }} tickLine={false} />
+                  <YAxis tick={{ fill: '#64748B', fontSize: 11 }} axisLine={false} tickLine={false} allowDecimals={false} />
+                  <Tooltip content={<ChartTooltip />} cursor={{ fill: '#F6F7FA' }} />
+                  <Bar dataKey="Notices" fill="url(#noticeBarGrad)" radius={[5, 5, 0, 0]} maxBarSize={28} />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="flex h-full flex-col items-center justify-center rounded-lg border border-dashed border-[#CBD5E1] bg-[#F6F7FA]">
+                <BarChart3 className="mb-2 h-7 w-7 text-[#CBD5E1]" />
+                <p className="text-sm text-[#64748B]">No notice activity in the 30-day window.</p>
               </div>
             )}
-          </Panel>
+          </div>
+        </GlassCard>
+      </div>
+
+      {/* Student Enrollments */}
+      <GlassCard variant="elevated">
+        <div className="flex items-center justify-between border-b border-[#E2E8F0] px-5 py-4">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#C0C4E8] bg-[#F0F0FC]">
+              <TrendingUp className="h-4 w-4 text-[#5965B8]" />
+            </div>
+            <div>
+              <h2 className="card-heading">Monthly Student Enrollment</h2>
+              <p className="caption">New student registrations across the past 12 months</p>
+            </div>
+          </div>
+          <span className="badge-indigo font-mono">12 Months</span>
         </div>
 
-        {/* ── Enrollment trend ── */}
-        <Panel delay={0.14} glowColor="from-indigo-500/15 to-blue-500/10">
-          <PanelHeader
-            icon={TrendingUp}
-            iconColor="bg-indigo-500/20"
-            title="Student signups"
-            subtitle="New enrollments per month — last 12 months"
-            badge="12-month view"
-          />
-          {data.enrollmentTrend.length ? (
-            <div className="flex flex-wrap gap-2">
-              {data.enrollmentTrend.map((e, i) => (
-                <EnrollBadge
-                  key={`${e.year}-${e.month}`}
-                  year={e.year}
-                  month={e.month}
-                  count={Number(e.new_users)}
-                  index={i}
+        <div className="p-5" style={{ height: 260 }}>
+          {enrollChartData.length ? (
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={enrollChartData} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="enrollAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#5965B8" stopOpacity={0.28} />
+                    <stop offset="100%" stopColor="#5965B8" stopOpacity={0.02} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                <XAxis dataKey="period" tick={{ fill: '#475569', fontSize: 11 }} axisLine={{ stroke: '#E2E8F0' }} tickLine={false} />
+                <YAxis tick={{ fill: '#64748B', fontSize: 11 }} axisLine={false} tickLine={false} allowDecimals={false} />
+                <Tooltip content={<ChartTooltip />} />
+                <Area
+                  type="monotone"
+                  dataKey="Students"
+                  stroke="#5965B8"
+                  strokeWidth={2.5}
+                  fill="url(#enrollAreaGrad)"
+                  activeDot={{ r: 5, fill: '#172B45', stroke: '#FFFFFF', strokeWidth: 2 }}
                 />
-              ))}
-            </div>
+              </AreaChart>
+            </ResponsiveContainer>
           ) : (
-            <div className="flex flex-col items-center gap-2 py-10">
-              <Users className="h-8 w-8 text-slate-700" />
-              <p className="text-sm text-slate-500">No enrollments yet.</p>
+            <div className="flex h-full items-center justify-center rounded-lg border border-dashed border-[#CBD5E1] bg-[#F6F7FA]">
+              <p className="text-sm text-[#64748B]">No enrollment records found.</p>
             </div>
           )}
-        </Panel>
-      </div>
+        </div>
+      </GlassCard>
     </div>
   );
 }

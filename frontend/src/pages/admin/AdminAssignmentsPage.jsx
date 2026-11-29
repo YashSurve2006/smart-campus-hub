@@ -1,159 +1,199 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'react-toastify';
-import { motion } from 'framer-motion';
-import { Search, Filter, FileText, Users } from 'lucide-react';
-import {
-  getAssignments,
-  getAssignmentAnalytics,
-} from '../../services/assignmentsApi';
-import { GlassCard } from '../../components/ui/GlassCard';
-import { Skeleton } from '../../components/ui/Skeleton';
+import { Search, Filter, FileText, Users, Clock, Award } from 'lucide-react';
+import { getAssignments, getAssignmentAnalytics } from '../../services/assignmentsApi';
+import api from '../../services/api';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { StatCard } from '../../components/cards/StatCard';
+import { DataTable } from '../../components/ui/DataTable';
 import { AssignmentStatusBadge } from '../../components/assignments/AssignmentStatusBadge';
 
 export default function AdminAssignmentsPage() {
   const [assignments, setAssignments] = useState([]);
   const [analytics, setAnalytics] = useState(null);
+  const [departments, setDepartments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [departmentId, setDepartmentId] = useState('');
   const [semester, setSemester] = useState('');
 
+  useEffect(() => {
+    api
+      .get('/departments')
+      .then((res) => setDepartments(res.data.departments || []))
+      .catch(() => {});
+  }, []);
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const [assignmentsRes, analyticsRes] = await Promise.all([
-        getAssignments({ search, departmentId: departmentId || undefined, semester: semester || undefined }),
-        getAssignmentAnalytics({ departmentId: departmentId || undefined, semester: semester || undefined }),
+        getAssignments({
+          search: search || undefined,
+          departmentId: departmentId || undefined,
+          semester: semester || undefined,
+        }),
+        getAssignmentAnalytics({
+          departmentId: departmentId || undefined,
+          semester: semester || undefined,
+        }),
       ]);
       setAssignments(assignmentsRes.data || []);
       setAnalytics(analyticsRes.data);
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to load');
+      toast.error(err.response?.data?.message || 'Failed to load assignments');
     } finally {
       setLoading(false);
     }
   }, [search, departmentId, semester]);
 
   useEffect(() => {
-    load();
+    const t = setTimeout(load, search ? 200 : 0);
+    return () => clearTimeout(t);
   }, [load]);
 
-  return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-3xl font-bold text-slate-900 dark:text-white">Assignment overview</h1>
-        <p className="text-slate-600 dark:text-slate-400">
-          Monitor all assignments and submissions across the campus.
-        </p>
-      </div>
+  const columns = [
+    {
+      key: 'title',
+      label: 'Assignment',
+      sortable: true,
+      render: (a) => (
+        <div className="max-w-md">
+          <p className="font-semibold text-[#172B45]">{a.title}</p>
+          <p className="mt-0.5 line-clamp-1 text-xs text-[#64748B]">{a.description}</p>
+        </div>
+      ),
+    },
+    {
+      key: 'subject_name',
+      label: 'Subject & Dept',
+      sortable: true,
+      render: (a) => (
+        <div>
+          <p className="text-xs font-medium text-[#172B45]">
+            <span className="font-mono text-[#356B9A]">{a.subject_code}</span> · {a.subject_name}
+          </p>
+          <p className="text-xs text-[#64748B]">
+            {a.department_name} · Sem {a.semester}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: 'due_date',
+      label: 'Due Date',
+      sortable: true,
+      render: (a) => (
+        <span className="font-mono text-xs text-[#475569]">
+          {new Date(a.due_date).toLocaleDateString()}
+        </span>
+      ),
+    },
+    {
+      key: 'submission_count',
+      label: 'Submissions',
+      sortable: true,
+      render: (a) => (
+        <span className="font-mono text-xs font-semibold text-[#172B45]">
+          {a.submission_count ?? 0}
+        </span>
+      ),
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      sortable: true,
+      render: (a) => <AssignmentStatusBadge status={a.status} />,
+    },
+  ];
 
-      {!loading && analytics && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <GlassCard className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-indigo-500/10 flex items-center justify-center text-indigo-500">
-                <FileText className="h-5 w-5" />
-              </div>
-              <div>
-                <p className="text-xs text-slate-500 uppercase">Total assignments</p>
-                <p className="text-2xl font-bold text-slate-900 dark:text-white">
-                  {analytics.total_assignments}
-                </p>
-              </div>
-            </div>
-          </GlassCard>
-          <GlassCard className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-500">
-                <Users className="h-5 w-5" />
-              </div>
-              <div>
-                <p className="text-xs text-slate-500 uppercase">Total submissions</p>
-                <p className="text-2xl font-bold text-slate-900 dark:text-white">
-                  {analytics.total_submissions}
-                </p>
-              </div>
-            </div>
-          </GlassCard>
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        breadcrumb="Administration · Academics"
+        title="Campus Assignment Oversight"
+        subtitle="Monitor assignment distribution, submission rates, and grading metrics across departments."
+      />
+
+      {analytics && (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard
+            label="Total Assignments"
+            value={analytics.total_assignments ?? 0}
+            icon={FileText}
+            color="indigo"
+          />
+          <StatCard
+            label="Total Submissions"
+            value={analytics.total_submissions ?? 0}
+            icon={Users}
+            color="emerald"
+          />
+          <StatCard
+            label="Average Marks"
+            value={analytics.avg_marks ?? 0}
+            decimals={1}
+            icon={Award}
+            color="blue"
+          />
+          <StatCard
+            label="Late Submissions"
+            value={analytics.lateSubmissions ?? 0}
+            icon={Clock}
+            color="amber"
+          />
         </div>
       )}
 
-      <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center">
-        <div className="relative min-w-[200px] flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+      <div className="flex flex-col gap-3 rounded-lg border border-[#E2E8F0] bg-white p-4 shadow-card lg:flex-row lg:items-center">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search assignments…"
-            className="w-full rounded-xl border border-slate-200 bg-white/90 py-2.5 pl-10 pr-3 text-sm outline-none focus:ring-2 focus:ring-hub-purple/35 dark:border-white/10 dark:bg-slate-950 dark:text-white"
+            placeholder="Search assignment titles or descriptions…"
+            className="ent-input pl-9"
           />
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Filter className="h-4 w-4 text-slate-500" />
-          <input
-            type="number"
-            placeholder="Department ID"
+          <Filter className="h-4 w-4 text-[#64748B]" />
+          <select
             value={departmentId}
             onChange={(e) => setDepartmentId(e.target.value)}
-            className="w-36 rounded-xl border border-slate-200 bg-white/90 px-3 py-2.5 text-sm dark:border-white/10 dark:bg-slate-950 dark:text-white outline-none focus:ring-2 focus:ring-hub-purple/35"
-          />
-          <input
-            type="number"
-            placeholder="Semester"
-            min="1"
-            max="12"
+            className="ent-select w-52"
+            aria-label="Filter by department"
+          >
+            <option value="">All Departments</option>
+            {departments.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+          <select
             value={semester}
             onChange={(e) => setSemester(e.target.value)}
-            className="w-32 rounded-xl border border-slate-200 bg-white/90 px-3 py-2.5 text-sm dark:border-white/10 dark:bg-slate-950 dark:text-white outline-none focus:ring-2 focus:ring-hub-purple/35"
-          />
+            className="ent-select w-36"
+            aria-label="Filter by semester"
+          >
+            <option value="">All Semesters</option>
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
+              <option key={s} value={s}>
+                Semester {s}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
-      {loading ? (
-        <div className="grid gap-3 md:grid-cols-2">
-          <Skeleton className="h-40" />
-          <Skeleton className="h-40" />
-        </div>
-      ) : (
-        <div className="grid gap-3 md:grid-cols-2">
-          {assignments.map((a, i) => (
-            <motion.div
-              key={a.id}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.03 }}
-            >
-              <GlassCard className="h-full border-white/60 p-4 transition-shadow hover:shadow-lg dark:border-white/10 dark:bg-slate-900/50">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2 mb-2">
-                      <AssignmentStatusBadge status={a.status} />
-                      {a.submission_count > 0 && (
-                        <span className="rounded-full bg-indigo-500/10 px-2 py-0.5 text-[10px] font-bold uppercase text-indigo-700 dark:text-indigo-300">
-                          {a.submission_count} submission(s)
-                        </span>
-                      )}
-                    </div>
-                    <h2 className="font-semibold text-slate-900 dark:text-white">{a.title}</h2>
-                    <p className="mt-1 line-clamp-2 text-sm text-slate-600 dark:text-slate-400">
-                      {a.description}
-                    </p>
-                    <p className="mt-2 text-xs text-slate-500">
-                      {a.subject_name} · {a.department_name} · Semester {a.semester}
-                    </p>
-                  </div>
-                </div>
-              </GlassCard>
-            </motion.div>
-          ))}
-        </div>
-      )}
-
-      {!loading && !assignments.length && (
-        <GlassCard className="p-10 text-center text-slate-500 dark:text-slate-400">
-          No assignments match your filters.
-        </GlassCard>
-      )}
+      <DataTable
+        columns={columns}
+        rows={assignments}
+        loading={loading}
+        pageSize={15}
+        emptyMessage="No assignments match your filters"
+        emptySub="Try clearing the department or semester selection."
+      />
     </div>
   );
 }

@@ -178,7 +178,7 @@ const FileManagerPage = lazy(() =>
 
 function PageLoader() {
   return (
-    <div className="min-h-[500px] bg-[#050914] px-4 py-8 md:px-8">
+    <div className="min-h-[420px] bg-[#F4F6F8] px-4 py-6 md:px-8">
       <DashboardSkeleton />
     </div>
   );
@@ -191,22 +191,9 @@ function PageLoader() {
 function PageTransition({ children }) {
   return (
     <motion.div
-      initial={{
-        opacity: 0,
-        y: 10,
-      }}
-      animate={{
-        opacity: 1,
-        y: 0,
-      }}
-      exit={{
-        opacity: 0,
-        y: -6,
-      }}
-      transition={{
-        duration: 0.25,
-        ease: [0.25, 0.46, 0.45, 0.94],
-      }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.14, ease: 'easeOut' }}
       className="w-full"
     >
       {children}

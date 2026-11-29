@@ -231,7 +231,7 @@ export async function bulkPredictRisk(departmentId, semester) {
 /* MATH UTILITIES                                                       */
 /* ------------------------------------------------------------------ */
 
-function linearRegression(xs, ys) {
+export function linearRegression(xs, ys) {
   const n = xs.length;
   const sumX = xs.reduce((a, b) => a + b, 0);
   const sumY = ys.reduce((a, b) => a + b, 0);
@@ -244,7 +244,7 @@ function linearRegression(xs, ys) {
   return { slope, intercept };
 }
 
-function computeRSquared(xs, ys, slope, intercept) {
+export function computeRSquared(xs, ys, slope, intercept) {
   const yMean = ys.reduce((a, b) => a + b, 0) / ys.length;
   const ssTot = ys.reduce((sum, y) => sum + (y - yMean) ** 2, 0);
   const ssRes = xs.reduce((sum, x, i) => sum + (ys[i] - (intercept + slope * x)) ** 2, 0);
@@ -252,13 +252,13 @@ function computeRSquared(xs, ys, slope, intercept) {
   return 1 - ssRes / ssTot;
 }
 
-function computeWeightedAverage(items) {
+export function computeWeightedAverage(items) {
   const totalWeight = items.reduce((sum, i) => sum + Number(i.weight || 1), 0);
   if (!totalWeight) return 0;
   return items.reduce((sum, i) => sum + Number(i.value) * Number(i.weight || 1), 0) / totalWeight;
 }
 
-function detectTrend(values) {
+export function detectTrend(values) {
   if (values.length < 2) return 'stable';
   const first = values[0];
   const last = values[values.length - 1];

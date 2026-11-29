@@ -92,12 +92,38 @@ export async function getDepartmentRankings() {
     ORDER BY avg_percentage DESC
   `);
 
-  return rows.map((row, idx) => ({
-    ...row,
-    rank: idx + 1,
-    performanceTier: classifyPerformanceTier(Number(row.avg_percentage)),
-    trend: 'stable', // placeholder — real trend needs time-series comparison
-  }));
+  const semTrends = await query(`
+    SELECT
+      s.department_id,
+      r.semester,
+      ROUND(AVG(r.percentage), 2) AS avg_percentage
+    FROM results r
+    JOIN students s ON s.id = r.student_id
+    GROUP BY s.department_id, r.semester
+    ORDER BY s.department_id, r.semester
+  `);
+
+  const trendByDept = new Map();
+  for (const row of semTrends) {
+    if (!trendByDept.has(row.department_id)) trendByDept.set(row.department_id, []);
+    trendByDept.get(row.department_id).push(Number(row.avg_percentage));
+  }
+
+  return rows.map((row, idx) => {
+    const history = trendByDept.get(row.department_id) || [];
+    let trend = 'stable';
+    if (history.length >= 2) {
+      const delta = history[history.length - 1] - history[history.length - 2];
+      if (delta > 1.5) trend = 'improving';
+      else if (delta < -1.5) trend = 'declining';
+    }
+    return {
+      ...row,
+      rank: idx + 1,
+      performanceTier: classifyPerformanceTier(Number(row.avg_percentage)),
+      trend,
+    };
+  });
 }
 
 /* ------------------------------------------------------------------ */

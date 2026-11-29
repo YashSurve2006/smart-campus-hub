@@ -1,107 +1,65 @@
-/**
- * FacultyDashboard v2 — Professional Productivity Hub
- *
- * Design concept: "Professional · Organized · Intelligent"
- * - Teaching metrics hero strip
- * - Today's schedule as a visual timeline
- * - Student performance snapshot
- * - Recent attendance summary
- * - Moderation alert panel
- * - Quick action grid
- */
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { toast } from 'react-toastify';
 import {
   Users, Clock, CheckSquare, Bell, BookOpen, BarChart3,
-  ChevronRight, TrendingUp, Zap, Brain, ArrowUpRight,
-  Layers, Calendar, AlertTriangle, Sparkles, Activity,
+  ChevronRight, Brain, ArrowRight, Layers, Calendar, FileText, Zap,
 } from 'lucide-react';
 import api from '../../services/api';
 import { GlassCard } from '../../components/ui/GlassCard';
 import { StatCard } from '../../components/cards/StatCard';
+import { Button } from '../../components/ui/Button';
 import { DashboardSkeleton } from '../../components/ui/Skeleton';
-
-const fadeUp = (d = 0) => ({
-  initial: { opacity: 0, y: 18 },
-  animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.5, delay: d, ease: [0.25, 0.46, 0.45, 0.94] },
-});
-const stagger = { animate: { transition: { staggerChildren: 0.07 } } };
 
 const DAY_LABELS = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-/* ── Schedule timeline slot ── */
-function ScheduleSlot({ slot, i, isNow }) {
+const stagger = { hidden: {}, visible: { transition: { staggerChildren: 0.07 } } };
+
+function ScheduleSlot({ slot, isNow, index }) {
   return (
     <motion.div
       initial={{ opacity: 0, x: -12 }}
       animate={{ opacity: 1, x: 0 }}
-      transition={{ delay: 0.3 + i * 0.07 }}
+      transition={{ delay: index * 0.055, duration: 0.35, ease: [0.22,1,0.36,1] }}
       className={[
-        'group flex items-center gap-4 rounded-2xl border p-3.5 transition-all duration-200',
+        'flex items-center gap-4 rounded-lg border p-3.5 transition-all',
         isNow
-          ? 'border-emerald-500/25 bg-emerald-500/[0.06]'
-          : 'border-white/[0.06] bg-white/[0.03] hover:border-white/[0.10] hover:bg-white/[0.05]',
+          ? 'border-[#A8D9D5] bg-gradient-to-r from-[#EAF6F4] to-[#F6F9FF]'
+          : 'border-[#E2E8F0] bg-white hover:border-[#C5D9EB] hover:bg-[#F6F9FF]',
       ].join(' ')}
+      style={{ boxShadow: isNow ? '0 2px 10px rgba(39,155,145,0.08)' : 'var(--shadow-card)' }}
     >
-      {/* Time column */}
-      <div className="w-14 shrink-0 text-center">
-        <p className={`text-xs font-bold ${isNow ? 'text-emerald-400' : 'text-slate-500'}`}>
+      {/* Time */}
+      <div className="w-16 shrink-0 border-r border-[#E2E8F0] pr-3 text-center">
+        <p className={`font-mono text-xs font-bold ${isNow ? 'text-[#279B91]' : 'text-[#172B45]'}`}>
           {slot.start_time?.slice(0, 5)}
         </p>
-        <div className="mx-auto mt-1 h-3 w-px bg-white/10" />
-        <p className="text-[10px] text-slate-700">{slot.end_time?.slice(0, 5)}</p>
+        <p className="mt-0.5 font-mono text-[11px] text-[#94A3B8]">{slot.end_time?.slice(0, 5)}</p>
       </div>
 
-      {/* Subject block */}
-      <div className="flex flex-1 items-center gap-3 min-w-0">
-        <div className={[
-          'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ring-1',
-          isNow
-            ? 'bg-emerald-500/15 ring-emerald-500/25'
-            : 'bg-indigo-500/10 ring-indigo-500/20',
-        ].join(' ')}>
-          <BookOpen className={`h-4 w-4 ${isNow ? 'text-emerald-400' : 'text-indigo-400'}`} />
-        </div>
-        <div className="min-w-0">
-          <p className="truncate text-sm font-bold text-white">{slot.subject_name}</p>
-          <p className="text-[11px] text-slate-600">
-            {DAY_LABELS[slot.day_of_week]} · Sem {slot.semester} · §{slot.section}
-          </p>
-        </div>
+      {/* Subject icon */}
+      <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${
+        isNow ? 'border-[#A8D9D5] bg-[#EAF6F4] text-[#279B91]' : 'border-[#C5D9EB] bg-[#EAF3FB] text-[#356B9A]'
+      }`}>
+        <BookOpen className="h-4 w-4" />
       </div>
 
-      {/* Live badge */}
+      {/* Info */}
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-semibold text-[#172B45]">{slot.subject_name}</p>
+        <p className="font-mono text-[11px] text-[#64748B]">
+          {DAY_LABELS[slot.day_of_week]} · Sem {slot.semester}
+          {slot.section ? ` · Sec ${slot.section}` : ''}
+        </p>
+      </div>
+
       {isNow && (
-        <span className="flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-bold text-emerald-400 shrink-0">
-          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
-          NOW
+        <span className="badge-teal shrink-0 text-[11px]">
+          <span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-[#279B91] animate-pulse" />
+          Live
         </span>
       )}
-    </motion.div>
-  );
-}
-
-/* ── Quick tile ── */
-function QuickTile({ to, icon: Icon, label, desc, gradient, glow }) {
-  return (
-    <motion.div whileHover={{ y: -3 }} className="group relative">
-      <div className={`absolute -inset-px rounded-2xl opacity-0 blur-md transition-all duration-300 group-hover:opacity-60 ${glow}`} />
-      <Link
-        to={to}
-        className="relative flex flex-col gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.04] p-4 backdrop-blur-xl transition-all hover:border-white/[0.12] hover:bg-white/[0.07]"
-      >
-        <div className={`flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ring-1 ring-white/10 ${gradient}`}>
-          <Icon className="h-5 w-5 text-white" />
-        </div>
-        <div>
-          <p className="text-sm font-bold text-white">{label}</p>
-          <p className="text-[11px] text-slate-600 mt-0.5">{desc}</p>
-        </div>
-        <ArrowUpRight className="absolute right-3 top-3 h-3.5 w-3.5 text-slate-700 opacity-0 transition group-hover:opacity-100 group-hover:text-slate-400" />
-      </Link>
     </motion.div>
   );
 }
@@ -130,181 +88,222 @@ export default function FacultyDashboard() {
 
   if (loading) return <DashboardSkeleton />;
 
-  const schedule = data?.todaySchedule ?? data?.timetable ?? [];
-  const statsData = data?.stats ?? {};
-  const notices = data?.recentNotices?.slice(0, 3) ?? [];
-  const aiInsight = data?.aiInsight;
-  const now = new Date();
-  const currentHour = now.getHours();
+  const schedule   = data?.todaySchedule ?? data?.timetable ?? [];
+  const statsData  = data?.stats ?? {};
+  const notices    = data?.recentNotices?.slice(0, 4) ?? [];
+  const aiInsight  = data?.aiInsight;
+  const currentHour = new Date().getHours();
 
-  // Determine "live" slot (rough match by hour)
   function isLiveSlot(slot) {
-    const start = parseInt(slot.start_time?.slice(0, 2) || '99');
-    const end = parseInt(slot.end_time?.slice(0, 2) || '0');
+    const start = parseInt(slot.start_time?.slice(0, 2) || '99', 10);
+    const end   = parseInt(slot.end_time?.slice(0, 2)   || '0',  10);
     return currentHour >= start && currentHour < end;
   }
 
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const today = new Date().toLocaleDateString('en-IN', { weekday: 'long', month: 'long', day: 'numeric' });
+
   return (
-    <div className="relative space-y-8">
+    <div className="space-y-6">
 
-      {/* ── Hero ── */}
-      <motion.div {...fadeUp(0)}>
-        <div
-          className="relative overflow-hidden rounded-3xl border border-white/[0.08] p-6 lg:p-7"
-          style={{
-            background: 'linear-gradient(135deg, rgba(59,130,246,0.14) 0%, rgba(99,102,241,0.10) 50%, rgba(6,182,212,0.07) 100%)',
-            boxShadow: '0 0 0 1px rgba(255,255,255,0.06) inset, 0 24px 64px rgba(0,0,0,0.4)',
-          }}
-        >
-          <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-blue-500/12 blur-3xl" />
-          <div className="pointer-events-none absolute bottom-0 right-1/4 h-40 w-40 rounded-full bg-indigo-500/10 blur-3xl" />
-          <div className="pointer-events-none absolute inset-0 grid-texture opacity-40" />
+      {/* ══════ HERO GREETING BAND ══════ */}
+      <motion.div
+        initial={{ opacity: 0, y: 14 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.42, ease: [0.22,1,0.36,1] }}
+        className="relative overflow-hidden rounded-xl"
+        style={{ background: 'linear-gradient(135deg, #1D7A71 0%, #279B91 50%, #2B8F9F 100%)' }}
+      >
+        <div aria-hidden className="pointer-events-none absolute inset-0 dot-grid-light opacity-60" />
+        <div aria-hidden className="pointer-events-none absolute top-0 right-0 h-48 w-48 opacity-[0.08]"
+          style={{ background: 'radial-gradient(circle at 80% 20%, white, transparent 70%)' }}
+        />
 
-          <div className="relative">
-            <div className="flex items-center gap-2 mb-3">
-              <Layers className="h-4 w-4 text-blue-400" />
-              <span className="text-[11px] font-bold uppercase tracking-[0.15em] text-slate-500">
-                Faculty Portal
-              </span>
+        <div className="relative z-10 p-6 md:p-8">
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <div>
+              <p className="font-mono text-xs font-semibold uppercase tracking-widest text-teal-200">{today}</p>
+              <h1 className="mt-1.5 text-2xl font-bold text-white sm:text-3xl">{greeting}!</h1>
+              <p className="mt-1 text-sm text-teal-100">
+                Teaching Workspace — {schedule.length} class slot{schedule.length !== 1 ? 's' : ''} scheduled this week.
+              </p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Link to="/faculty/attendance">
+                  <Button size="sm" icon={CheckSquare} className="bg-white text-[#172B45] border-white hover:bg-teal-50">
+                    Mark Attendance
+                  </Button>
+                </Link>
+                <Link to="/faculty/results">
+                  <Button size="sm" icon={BarChart3} className="border-white/25 bg-white/15 text-white hover:bg-white hover:text-[#172B45]">
+                    Enter Results
+                  </Button>
+                </Link>
+              </div>
             </div>
-            <h1 className="text-3xl font-black text-white tracking-tight">Teaching Dashboard</h1>
-            <p className="mt-1.5 text-sm text-slate-500">
-              Your schedule, attendance, and student performance — all in one place.
-            </p>
-
-            <div className="mt-5 flex flex-wrap gap-3">
-              {[
-                { label: `${statsData.totalClasses ?? 0} Total Classes`, color: 'from-blue-500/20 to-blue-600/10 border-blue-500/25 text-blue-300' },
-                { label: `${statsData.studentsCount ?? 0} Students`, color: 'from-indigo-500/20 to-indigo-600/10 border-indigo-500/25 text-indigo-300' },
-                { label: `${statsData.attendanceMarked ?? 0} Records`, color: 'from-cyan-500/20 to-cyan-600/10 border-cyan-500/25 text-cyan-300' },
-              ].map((t) => (
-                <div key={t.label} className={`flex items-center rounded-2xl border bg-gradient-to-br px-4 py-2.5 text-sm font-bold backdrop-blur ${t.color}`}>
-                  {t.label}
-                </div>
-              ))}
-            </div>
+            {/* Live class indicator */}
+            {schedule.some(s => isLiveSlot(s)) && (
+              <div className="shrink-0 rounded-xl border border-white/20 bg-white/10 p-4 text-center">
+                <span className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-white">
+                  <span className="h-2 w-2 rounded-full bg-green-300 animate-pulse" />
+                  CLASS IN PROGRESS
+                </span>
+                <p className="mt-1.5 text-sm font-semibold text-white">
+                  {schedule.find(s => isLiveSlot(s))?.subject_name}
+                </p>
+              </div>
+            )}
           </div>
         </div>
       </motion.div>
 
-      {/* ── KPI strip ── */}
-      <motion.div variants={stagger} initial="initial" animate="animate"
-        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Total Classes" value={statsData.totalClasses ?? 0} icon={Layers} delay={0.06} color="blue" />
-        <StatCard label="Students Taught" value={statsData.studentsCount ?? 0} icon={Users} delay={0.10} color="indigo" />
-        <StatCard label="Attendance Sessions" value={statsData.attendanceMarked ?? 0} icon={CheckSquare} delay={0.14} color="cyan" />
-        <StatCard label="Notices Published" value={statsData.noticesCount ?? 0} icon={Bell} delay={0.18} color="violet" />
+      {/* ══════ KPI CARDS ══════ */}
+      <motion.div variants={stagger} initial="hidden" animate="visible" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard label="Assigned Classes"   value={statsData.totalClasses ?? 0}       icon={Layers}      color="blue"   index={0} sub="Weekly timetable slots" />
+        <StatCard label="Students Taught"    value={statsData.studentsCount ?? 0}      icon={Users}       color="indigo" index={1} sub="Active cohort reach" />
+        <StatCard label="Attendance Marked"  value={statsData.attendanceMarked ?? 0}   icon={CheckSquare} color="teal"   index={2} sub="Recorded session entries" />
+        <StatCard label="Notices Published"  value={statsData.noticesCount ?? 0}       icon={Bell}        color="amber"  index={3} sub="Department & campus" />
       </motion.div>
 
-      {/* ── Schedule + Insight ── */}
+      {/* ══════ SCHEDULE + SIDEBAR ══════ */}
       <div className="grid gap-6 lg:grid-cols-3">
 
-        {/* Today's schedule — 2/3 */}
-        <motion.div {...fadeUp(0.22)} className="lg:col-span-2">
-          <GlassCard noPadding noAnimation>
-            <div className="flex items-center justify-between border-b border-white/[0.06] px-5 py-4">
-              <div className="flex items-center gap-2">
-                <Clock className="h-4 w-4 text-blue-400" />
-                <p className="text-sm font-bold text-white">Teaching Schedule</p>
+        {/* Schedule */}
+        <div className="lg:col-span-2">
+          <GlassCard variant="elevated">
+            <div className="flex items-center justify-between border-b border-[#E2E8F0] px-5 py-4">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#A8D9D5] bg-[#EAF6F4]">
+                  <Clock className="h-4 w-4 text-[#279B91]" />
+                </div>
+                <div>
+                  <h2 className="card-heading">Teaching Schedule</h2>
+                  <p className="caption">Your weekly class assignments</p>
+                </div>
               </div>
-              <Link to="/faculty/timetable" className="text-xs font-semibold text-slate-600 hover:text-blue-400 transition flex items-center gap-1">
-                Manage <ChevronRight className="h-3.5 w-3.5" />
+              <Link to="/faculty/timetable" className="inline-flex items-center gap-1 text-xs font-semibold text-[#356B9A] hover:text-[#172B45] transition-colors">
+                Manage Slots <ChevronRight className="h-3.5 w-3.5" />
               </Link>
             </div>
-            <div className="space-y-2 p-4">
+            <div className="space-y-2.5 p-4">
               {schedule.length > 0 ? (
-                schedule.slice(0, 5).map((slot, i) => (
-                  <ScheduleSlot key={slot.id} slot={slot} i={i} isNow={isLiveSlot(slot)} />
+                schedule.slice(0, 6).map((slot, i) => (
+                  <ScheduleSlot key={slot.id} slot={slot} isNow={isLiveSlot(slot)} index={i} />
                 ))
               ) : (
-                <div className="flex flex-col items-center gap-2 py-12 text-center">
-                  <Calendar className="h-7 w-7 text-slate-700" />
-                  <p className="text-sm font-semibold text-slate-500">No classes scheduled</p>
-                  <Link to="/faculty/timetable" className="text-xs text-indigo-400 hover:text-indigo-300 transition">
-                    Add your first slot →
-                  </Link>
+                <div className="flex flex-col items-center gap-3 py-14 text-center">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[#E2E8F0] bg-[#F6F7FA]">
+                    <Calendar className="h-6 w-6 text-[#CBD5E1]" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-[#172B45]">No timetable slots assigned</p>
+                    <Link to="/faculty/timetable" className="mt-1 inline-block text-xs font-semibold text-[#356B9A] hover:underline">
+                      Create a teaching slot →
+                    </Link>
+                  </div>
                 </div>
               )}
             </div>
           </GlassCard>
-        </motion.div>
+        </div>
 
-        {/* AI Insight — 1/3 */}
-        <motion.div {...fadeUp(0.26)} className="space-y-4">
-          {/* AI moderation insight */}
-          <div
-            className="relative overflow-hidden rounded-2xl border border-violet-500/20 p-4"
-            style={{
-              background: 'linear-gradient(135deg, rgba(139,92,246,0.10) 0%, rgba(99,102,241,0.07) 100%)',
-              boxShadow: '0 0 0 1px rgba(139,92,246,0.12) inset',
-            }}
-          >
-            <div className="pointer-events-none absolute right-0 top-0 h-24 w-24 rounded-full bg-violet-500/12 blur-2xl" />
-            <div className="relative">
-              <div className="flex items-center gap-2 mb-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-purple-600 shadow-lg shadow-violet-500/30">
+        {/* Sidebar: AI + Notices */}
+        <div className="space-y-4">
+          {/* AI Analytics Panel */}
+          <div className="rounded-xl border border-[#C8BCE0] overflow-hidden" style={{ boxShadow: 'var(--shadow-card)' }}>
+            <div className="bg-gradient-to-r from-[#6A52A0] to-[#8067B8] p-4">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/15">
                   <Brain className="h-4 w-4 text-white" />
                 </div>
-                <p className="text-sm font-bold text-white">AI Insight</p>
+                <div>
+                  <h2 className="text-sm font-bold text-white">AI Analytics</h2>
+                  <p className="text-[11px] text-purple-200">Moderation & Insights</p>
+                </div>
               </div>
-              {aiInsight ? (
-                <p className="text-xs text-slate-400 leading-relaxed">{aiInsight.feedback || aiInsight.message || 'No insights yet.'}</p>
-              ) : (
-                <p className="text-xs text-slate-600">AI analytics loading…</p>
-              )}
-              <Link to="/faculty/ai-assistant" className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-violet-400 hover:text-violet-300 transition">
-                <Sparkles className="h-3.5 w-3.5" />
-                Open AI Assistant
+            </div>
+            <div className="bg-[#F3EFFA] p-4">
+              <p className="text-xs leading-relaxed text-[#475569]">
+                {aiInsight
+                  ? aiInsight.feedback || aiInsight.message || 'Statistical moderation insights available.'
+                  : 'Review class failure matrices, anomaly alerts, and grade moderation suggestions.'}
+              </p>
+              <Link to="/faculty/ai-results" className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#8067B8] hover:text-[#6A52A0] transition-colors">
+                Open AI Suite <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
           </div>
 
-          {/* Recent notices */}
-          <GlassCard noPadding noAnimation>
-            <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-3.5">
+          {/* Recent Notices */}
+          <GlassCard variant="elevated">
+            <div className="flex items-center justify-between border-b border-[#E2E8F0] px-4 py-3.5">
               <div className="flex items-center gap-2">
-                <Bell className="h-3.5 w-3.5 text-indigo-400" />
-                <p className="text-xs font-bold text-white">Recent Notices</p>
+                <Bell className="h-4 w-4 text-[#356B9A]" />
+                <h2 className="card-heading">Recent Notices</h2>
               </div>
-              <Link to="/faculty/notices" className="text-[10px] font-semibold text-slate-600 hover:text-indigo-400 transition">
-                All →
-              </Link>
+              <Link to="/faculty/notices" className="text-xs font-semibold text-[#356B9A] hover:text-[#172B45]">View All</Link>
             </div>
-            <div className="divide-y divide-white/[0.04]">
-              {notices.length > 0 ? notices.map((n, i) => (
-                <div key={n.id} className="flex items-start gap-3 px-4 py-3 transition hover:bg-white/[0.03]">
-                  <div className="mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-400 shadow-[0_0_4px_rgba(99,102,241,0.8)]" />
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-medium text-slate-300">{n.title}</p>
-                    <p className="mt-0.5 text-[10px] text-slate-700">
-                      {new Date(n.created_at).toLocaleDateString()}
+            <div className="divide-y divide-[#F0F4F8]">
+              {notices.length > 0 ? (
+                notices.map((n, i) => (
+                  <motion.div
+                    key={n.id}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ delay: i * 0.05 }}
+                    className="px-4 py-3 hover:bg-[#F6F7FA] transition-colors"
+                  >
+                    <p className="truncate text-xs font-semibold text-[#172B45]">{n.title}</p>
+                    <p className="mt-0.5 font-mono text-[11px] text-[#94A3B8]">
+                      {new Date(n.created_at).toLocaleDateString('en-IN', { month: 'short', day: 'numeric' })}
                     </p>
-                  </div>
-                </div>
-              )) : (
-                <div className="py-8 text-center">
-                  <p className="text-[11px] text-slate-600">No notices yet</p>
-                </div>
+                  </motion.div>
+                ))
+              ) : (
+                <p className="py-8 text-center text-xs text-[#64748B]">No recent notices</p>
               )}
             </div>
           </GlassCard>
-        </motion.div>
+        </div>
       </div>
 
-      {/* ── Quick Actions ── */}
-      <motion.div {...fadeUp(0.30)}>
-        <div className="mb-4 flex items-center gap-3">
-          <Zap className="h-4 w-4 text-amber-400" />
-          <p className="text-sm font-bold text-white">Quick Actions</p>
-          <div className="h-px flex-1 bg-white/[0.06]" />
-        </div>
+      {/* ══════ QUICK WORKSPACE LINKS ══════ */}
+      <div>
+        <p className="kpi-label mb-3">Quick Access</p>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <QuickTile to="/faculty/attendance" icon={CheckSquare} label="Mark Attendance" desc="Record today's session" gradient="from-emerald-500/30 to-emerald-600/20" glow="bg-emerald-500/20" />
-          <QuickTile to="/faculty/results" icon={BarChart3} label="Manage Results" desc="Upload & review grades" gradient="from-indigo-500/30 to-indigo-600/20" glow="bg-indigo-500/20" />
-          <QuickTile to="/faculty/notices" icon={Bell} label="Post Notice" desc="Broadcast announcements" gradient="from-violet-500/30 to-violet-600/20" glow="bg-violet-500/20" />
-          <QuickTile to="/faculty/timetable" icon={Calendar} label="Timetable" desc="Manage your schedule" gradient="from-blue-500/30 to-blue-600/20" glow="bg-blue-500/20" />
+          {[
+            { to: '/faculty/attendance',  icon: CheckSquare, label: 'Attendance Register', desc: 'Mark student session status', accent: '#279B91' },
+            { to: '/faculty/assignments', icon: FileText,    label: 'Assignments',          desc: 'Publish & grade coursework',  accent: '#356B9A' },
+            { to: '/faculty/results',     icon: BarChart3,   label: 'Exam Results',         desc: 'Upload marks & publish grades', accent: '#5965B8' },
+            { to: '/faculty/notices',     icon: Bell,        label: 'Publish Notice',       desc: 'Send campus or class updates', accent: '#D69E36' },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link key={item.to} to={item.to}>
+                <motion.div
+                  whileHover={{ y: -2, boxShadow: '0 8px 20px rgba(23,43,69,0.10)' }}
+                  transition={{ type: 'spring', stiffness: 300, damping: 22 }}
+                  className="group flex items-center justify-between rounded-lg border border-[#E2E8F0] bg-white p-4"
+                  style={{ boxShadow: 'var(--shadow-card)' }}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border"
+                      style={{ backgroundColor: `${item.accent}12`, borderColor: `${item.accent}25` }}
+                    >
+                      <Icon className="h-4 w-4" style={{ color: item.accent }} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-[#172B45] group-hover:text-[#356B9A] transition-colors">{item.label}</p>
+                      <p className="truncate text-xs text-[#64748B]">{item.desc}</p>
+                    </div>
+                  </div>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-[#CBD5E1] group-hover:text-[#356B9A] transition-colors" />
+                </motion.div>
+              </Link>
+            );
+          })}
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 }

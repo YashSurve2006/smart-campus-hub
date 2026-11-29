@@ -1,239 +1,265 @@
 import { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
 import { toast } from 'react-toastify';
-import { GraduationCap, Search, SlidersHorizontal, Trash2, BookOpen, Mail, Hash, Building2, Users } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { Search, SlidersHorizontal, Trash2, Users, GraduationCap, Building2 } from 'lucide-react';
 import api from '../../services/api';
-import { GlassCard } from '../../components/ui/GlassCard';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { DataTable } from '../../components/ui/DataTable';
 import { Button } from '../../components/ui/Button';
 
-const fadeUp = (delay = 0) => ({
-  initial: { opacity: 0, y: 16 },
-  animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.4, delay, ease: [0.25, 0.46, 0.45, 0.94] },
-});
-
-const Orb = ({ className }) => (
-  <div className={`pointer-events-none absolute rounded-full blur-3xl ${className}`} />
-);
-
-const Avatar = ({ name }) => {
-  const initials = name?.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase() || '??';
-  const colors = [
-    'from-blue-500 to-cyan-500',
-    'from-violet-500 to-purple-500',
-    'from-emerald-500 to-teal-500',
-    'from-amber-500 to-orange-500',
-    'from-rose-500 to-pink-500',
-  ];
-  const color = colors[initials.charCodeAt(0) % colors.length];
-  return (
-    <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${color} text-xs font-bold text-white shadow-lg`}>
-      {initials}
-    </div>
-  );
+const cardVariants = {
+  hidden: { opacity: 0, y: 12 },
+  visible: (i) => ({ opacity: 1, y: 0, transition: { duration: 0.35, delay: i * 0.06, ease: [0.22, 1, 0.36, 1] } }),
 };
-
-const StatPill = ({ icon: Icon, label, value, color }) => (
-  <div className={`flex items-center gap-2 rounded-xl border ${color} px-3 py-2 backdrop-blur`}>
-    <Icon className="h-3.5 w-3.5" />
-    <span className="text-xs font-medium">{label}:</span>
-    <span className="text-xs font-bold">{value}</span>
-  </div>
-);
 
 export default function ManageStudents() {
   const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [dept, setDept] = useState('');
   const [departments, setDepartments] = useState([]);
 
   async function load() {
-    const { data } = await api.get('/admin/students', {
-      params: { search, departmentId: dept || undefined },
-    });
-    setRows(data.students || []);
+    setLoading(true);
+    try {
+      const { data } = await api.get('/admin/students', {
+        params: { search: search || undefined, departmentId: dept || undefined },
+      });
+      setRows(data.students || []);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to load students');
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {
     (async () => {
-      const { data } = await api.get('/departments');
-      setDepartments(data.departments || []);
+      try {
+        const { data } = await api.get('/departments');
+        setDepartments(data.departments || []);
+      } catch {
+        /* */
+      }
     })();
   }, []);
 
-  useEffect(() => { load(); }, [search, dept]);
+  useEffect(() => {
+    const t = setTimeout(load, search ? 200 : 0);
+    return () => clearTimeout(t);
+  }, [search, dept]);
 
-  async function patch(userId, patch) {
+  async function patch(userId, patchBody) {
     try {
-      await api.patch(`/admin/students/${userId}`, patch);
-      toast.success('Updated');
+      await api.patch(`/admin/students/${userId}`, patchBody);
+      toast.success('Student record updated');
       load();
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed');
+      toast.error(err.response?.data?.message || 'Failed to update student');
     }
   }
 
+  async function removeUser(userId, name) {
+    if (!confirm(`Remove student "${name}"? This action cannot be undone.`)) return;
+    try {
+      await api.delete(`/admin/users/${userId}`);
+      toast.success('Student removed');
+      load();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to remove student');
+    }
+  }
+
+  // Compute stats
+  const deptCounts = rows.reduce((acc, r) => {
+    acc[r.department_name] = (acc[r.department_name] || 0) + 1;
+    return acc;
+  }, {});
+  const topDept = Object.entries(deptCounts).sort((a, b) => b[1] - a[1])[0];
+
+  const columns = [
+    {
+      key: 'first_name',
+      label: 'Student',
+      sortable: true,
+      sortValue: (r) => `${r.first_name} ${r.last_name}`,
+      render: (r) => (
+        <div className="flex items-center gap-3">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F0F0FC] text-xs font-bold text-[#5965B8]">
+            {r.first_name?.[0]}{r.last_name?.[0]}
+          </div>
+          <div>
+            <p className="font-semibold text-[#172B45]">
+              {r.first_name} {r.last_name}
+            </p>
+            <p className="font-mono text-xs text-[#64748B]">{r.email}</p>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'student_code',
+      label: 'Student Code',
+      sortable: true,
+      render: (r) => (
+        <span className="inline-flex rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 font-mono text-xs font-medium text-[#172B45]">
+          {r.student_code}
+        </span>
+      ),
+    },
+    {
+      key: 'department_name',
+      label: 'Department',
+      sortable: true,
+      render: (r) => (
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EAF3FB] px-2.5 py-0.5 text-xs font-medium text-[#356B9A]">
+          <Building2 className="h-3 w-3" />
+          {r.department_name}
+        </span>
+      ),
+    },
+    {
+      key: 'semester',
+      label: 'Semester',
+      sortable: true,
+      render: (r) => (
+        <input
+          type="number"
+          min="1"
+          max="12"
+          defaultValue={r.semester}
+          aria-label={`Semester for ${r.first_name} ${r.last_name}`}
+          className="w-16 rounded border border-[#CBD5E1] bg-white px-2 py-1 text-center font-mono text-xs font-semibold text-[#172B45] focus:border-[#5965B8] focus:outline-none focus:ring-2 focus:ring-[#5965B8]/20"
+          onBlur={(e) => {
+            const v = Number(e.target.value);
+            if (v >= 1 && v <= 12 && v !== r.semester) {
+              patch(r.id, { semester: v });
+            }
+          }}
+        />
+      ),
+    },
+    {
+      key: 'actions',
+      label: 'Actions',
+      render: (r) => (
+        <Button
+          size="xs"
+          variant="danger"
+          icon={Trash2}
+          onClick={() => removeUser(r.id, `${r.first_name} ${r.last_name}`)}
+        >
+          Remove
+        </Button>
+      ),
+    },
+  ];
+
   return (
-    <div className="relative isolate overflow-hidden">
-      <Orb className="h-96 w-96 -left-32 -top-20 bg-blue-600/15" />
-      <Orb className="h-72 w-72 right-0 top-40 bg-indigo-600/10" />
-      <div
-        className="pointer-events-none absolute inset-0 opacity-[0.02]"
-        style={{
-          backgroundImage: `linear-gradient(rgba(99,102,241,1) 1px, transparent 1px), linear-gradient(90deg, rgba(99,102,241,1) 1px, transparent 1px)`,
-          backgroundSize: '48px 48px',
-        }}
+    <div className="space-y-6">
+      <PageHeader
+        breadcrumb="Administration · Directory"
+        title="Student Management"
+        subtitle="Search enrolled students, filter by academic department, and update active semester assignments."
+        badge={{ label: `${rows.length} Students`, icon: Users, color: 'indigo' }}
       />
 
-      <div className="space-y-7">
-        {/* Header */}
-        <motion.div {...fadeUp(0)} className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-          <div className="relative">
-            <div className="pointer-events-none absolute -left-4 -top-4 h-20 w-48 rounded-full bg-blue-500/10 blur-2xl" />
-            <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-500">Admin · Students</p>
-            <h1 className="mt-1 bg-gradient-to-r from-white via-slate-200 to-slate-400 bg-clip-text text-4xl font-black tracking-tight text-transparent">
-              Manage Students
-            </h1>
-            <p className="mt-1.5 text-sm text-slate-500">Search, filter, and adjust academic metadata.</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <StatPill icon={Users} label="Total" value={rows.length} color="border-blue-500/25 bg-blue-500/10 text-blue-300" />
-          </div>
-        </motion.div>
-
-        {/* Filters */}
-        <motion.div {...fadeUp(0.06)} className="flex flex-wrap gap-3">
-          <div className="relative min-w-[220px] flex-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search name, email, code…"
-              className="w-full rounded-xl border border-white/10 bg-slate-900/80 py-2.5 pl-9 pr-3 text-sm text-slate-200 placeholder:text-slate-600 backdrop-blur focus:border-blue-500/40 focus:outline-none focus:ring-1 focus:ring-blue-500/30"
-            />
-          </div>
-          <div className="relative">
-            <SlidersHorizontal className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-            <select
-              value={dept}
-              onChange={(e) => setDept(e.target.value)}
-              className="appearance-none rounded-xl border border-white/10 bg-slate-900/80 py-2.5 pl-9 pr-8 text-sm text-slate-200 backdrop-blur focus:border-blue-500/40 focus:outline-none focus:ring-1 focus:ring-blue-500/30"
-            >
-              <option value="">All departments</option>
-              {departments.map((d) => (
-                <option key={d.id} value={d.id}>{d.name}</option>
-              ))}
-            </select>
-          </div>
-        </motion.div>
-
-        {/* Table */}
-        <motion.div {...fadeUp(0.1)} className="group relative">
-          <div className="absolute -inset-0.5 rounded-2xl bg-gradient-to-br from-blue-500/15 to-indigo-500/10 opacity-60 blur transition-opacity duration-500 group-hover:opacity-100" />
-          <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-slate-900/80 backdrop-blur-xl">
-            <div className="overflow-x-auto">
-              <table className="min-w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-white/8">
-                    {['Student', 'Code', 'Department', 'Semester', 'Actions'].map((h) => (
-                      <th key={h} className="bg-slate-950/60 px-5 py-3.5 text-[10px] font-bold uppercase tracking-widest text-slate-500">
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r, i) => (
-                    <motion.tr
-                      key={r.id}
-                      initial={{ opacity: 0, x: -8 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: i * 0.03 }}
-                      className="group/row border-t border-white/5 transition-colors duration-150 hover:bg-blue-500/5"
-                    >
-                      {/* Student */}
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-3">
-                          <Avatar name={`${r.first_name} ${r.last_name}`} />
-                          <div>
-                            <p className="font-semibold text-slate-200">
-                              {r.first_name} {r.last_name}
-                            </p>
-                            <div className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-500">
-                              <Mail className="h-3 w-3" /> {r.email}
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-
-                      {/* Code */}
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-1.5 rounded-lg bg-slate-800/60 px-2.5 py-1 w-fit">
-                          <Hash className="h-3 w-3 text-slate-500" />
-                          <span className="text-xs font-mono font-semibold text-slate-300">{r.student_code}</span>
-                        </div>
-                      </td>
-
-                      {/* Dept */}
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-1.5">
-                          <Building2 className="h-3.5 w-3.5 text-slate-500" />
-                          <span className="text-sm text-slate-300">{r.department_name}</span>
-                        </div>
-                      </td>
-
-                      {/* Semester */}
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-1.5">
-                          <BookOpen className="h-3.5 w-3.5 text-slate-500" />
-                          <input
-                            type="number"
-                            defaultValue={r.semester}
-                            className="w-16 rounded-lg border border-white/10 bg-slate-800/60 px-2 py-1 text-center text-xs font-semibold text-slate-200 focus:border-blue-500/40 focus:outline-none focus:ring-1 focus:ring-blue-500/30"
-                            onBlur={(e) => {
-                              const v = Number(e.target.value);
-                              if (v !== r.semester) patch(r.id, { semester: v });
-                            }}
-                          />
-                        </div>
-                      </td>
-
-                      {/* Actions */}
-                      <td className="px-5 py-3.5">
-                        <motion.button
-                          whileHover={{ scale: 1.05 }}
-                          whileTap={{ scale: 0.95 }}
-                          onClick={async () => {
-                            if (!confirm('Delete user?')) return;
-                            await api.delete(`/admin/users/${r.id}`);
-                            toast.success('Removed');
-                            load();
-                          }}
-                          className="flex items-center gap-1.5 rounded-lg border border-rose-500/25 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-400 transition-all duration-200 hover:border-rose-500/50 hover:bg-rose-500/20 hover:text-rose-300"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" /> Remove
-                        </motion.button>
-                      </td>
-                    </motion.tr>
-                  ))}
-                </tbody>
-              </table>
-
-              {!rows.length && (
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  className="flex flex-col items-center gap-3 py-16"
+      {/* Stats strip */}
+      <motion.div
+        custom={0}
+        variants={cardVariants}
+        initial="hidden"
+        animate="visible"
+        className="grid gap-3 sm:grid-cols-3"
+      >
+        {[
+          {
+            label: 'Total Students',
+            value: rows.length,
+            icon: GraduationCap,
+            bg: '#F0F0FC',
+            color: '#5965B8',
+          },
+          {
+            label: 'Departments',
+            value: Object.keys(deptCounts).length,
+            icon: Building2,
+            bg: '#EAF3FB',
+            color: '#356B9A',
+          },
+          {
+            label: 'Top Department',
+            value: topDept ? topDept[0] : '—',
+            sub: topDept ? `${topDept[1]} students` : '',
+            icon: Users,
+            bg: '#EAF6F4',
+            color: '#279B91',
+          },
+        ].map((s, i) => {
+          const Icon = s.icon;
+          return (
+            <motion.div key={s.label} custom={i} variants={cardVariants} initial="hidden" animate="visible">
+              <div className="flex items-center gap-3 rounded-lg border border-[#E2E8F0] bg-white p-4 shadow-card">
+                <div
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md"
+                  style={{ backgroundColor: s.bg }}
                 >
-                  <GraduationCap className="h-10 w-10 text-slate-700" />
-                  <p className="text-sm font-medium text-slate-500">No students found</p>
-                  <p className="text-xs text-slate-600">Try adjusting your search or department filter</p>
-                </motion.div>
-              )}
-            </div>
-          </div>
-        </motion.div>
-      </div>
+                  <Icon className="h-4 w-4" style={{ color: s.color }} />
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate font-mono text-sm font-bold text-[#172B45]">{s.value}</p>
+                  <p className="text-xs text-[#64748B]">{s.label}</p>
+                  {s.sub && <p className="text-[11px] text-[#94A3B8]">{s.sub}</p>}
+                </div>
+              </div>
+            </motion.div>
+          );
+        })}
+      </motion.div>
+
+      {/* Filter Bar */}
+      <motion.div
+        custom={1}
+        variants={cardVariants}
+        initial="hidden"
+        animate="visible"
+        className="flex flex-col gap-3 rounded-lg border border-[#E2E8F0] bg-white p-4 shadow-card sm:flex-row sm:items-center"
+      >
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by student name, email, or roll code…"
+            className="ent-input pl-9"
+          />
+        </div>
+        <div className="relative sm:w-64">
+          <SlidersHorizontal className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
+          <select
+            value={dept}
+            onChange={(e) => setDept(e.target.value)}
+            className="ent-select pl-9"
+            aria-label="Filter by department"
+          >
+            <option value="">All Departments</option>
+            {departments.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </motion.div>
+
+      <DataTable
+        columns={columns}
+        rows={rows}
+        loading={loading}
+        pageSize={15}
+        emptyMessage="No students found"
+        emptySub="Try clearing the search query or choosing another department."
+      />
     </div>
   );
 }

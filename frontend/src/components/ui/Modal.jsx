@@ -1,18 +1,13 @@
-/**
- * Modal — Enterprise animated modal with Framer Motion.
- * Features: animated enter/exit, Escape key, body scroll lock, portal, accessibility.
- * Sizes: sm | md | lg | xl | full
- */
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
 
 const SIZE_MAP = {
-  sm:   'max-w-sm',
-  md:   'max-w-lg',
-  lg:   'max-w-2xl',
-  xl:   'max-w-4xl',
+  sm: 'max-w-sm',
+  md: 'max-w-lg',
+  lg: 'max-w-2xl',
+  xl: 'max-w-4xl',
   full: 'max-w-[95vw]',
 };
 
@@ -21,15 +16,16 @@ export function Modal({
   onClose,
   title,
   children,
-  size     = 'md',
+  size = 'md',
   footer,
   hideClose = false,
 }) {
-  /* ── Escape key + body scroll lock ── */
   useEffect(() => {
     if (!open) return;
-    const onKey = (e) => { if (e.key === 'Escape') onClose?.(); };
-    const prev  = document.body.style.overflow;
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', onKey);
     return () => {
@@ -44,47 +40,37 @@ export function Modal({
     <AnimatePresence>
       {open && (
         <div
-          className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center"
+          className="fixed inset-0 z-[80] flex items-end justify-center p-0 sm:items-center sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby={title ? 'modal-title' : undefined}
         >
-          {/* Backdrop */}
           <motion.div
-            key="backdrop"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="absolute inset-0 bg-slate-950/70 backdrop-blur-sm"
+            className="absolute inset-0 bg-[#102238]/60 backdrop-blur-[2px]"
             onClick={onClose}
             aria-hidden="true"
           />
 
-          {/* Panel */}
           <motion.div
-            key="panel"
-            initial={{ opacity: 0, scale: 0.94, y: 20 }}
-            animate={{ opacity: 1, scale: 1,    y: 0  }}
-            exit={{   opacity: 0, scale: 0.94, y: 20  }}
-            transition={{ duration: 0.25, ease: [0.25, 0.46, 0.45, 0.94] }}
+            initial={{ opacity: 0, scale: 0.96, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.97, y: 6 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
             className={[
-              'relative z-[81] m-3 w-full overflow-hidden',
-              'rounded-t-3xl sm:rounded-3xl',
-              'border border-white/10 bg-slate-900/95',
-              'shadow-[0_25px_80px_rgba(0,0,0,0.6)] backdrop-blur-2xl',
-              'max-h-[90vh] flex flex-col',
+              'relative z-[81] flex max-h-[90vh] w-full flex-col overflow-hidden',
+              'rounded-t-xl sm:rounded-xl border border-[#CBD5E1] bg-white',
               maxW,
             ].join(' ')}
+            style={{ boxShadow: 'var(--shadow-modal)' }}
           >
-            {/* Header */}
             {(title || !hideClose) && (
-              <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/8 px-6 py-4">
+              <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#E2E8F0] bg-[#F6F7FA] px-5 py-3.5">
                 {title && (
-                  <h2
-                    id="modal-title"
-                    className="text-base font-bold text-white"
-                  >
+                  <h2 id="modal-title" className="text-base font-bold text-[#172B45]">
                     {title}
                   </h2>
                 )}
@@ -93,11 +79,8 @@ export function Modal({
                     type="button"
                     onClick={onClose}
                     className={[
-                      'rounded-xl p-1.5 text-slate-500',
-                      'transition-all duration-150',
-                      'hover:bg-white/8 hover:text-white',
-                      'focus-visible:outline-none focus-visible:ring-2',
-                      'focus-visible:ring-indigo-500',
+                      'rounded-md p-1.5 text-[#64748B] transition-colors hover:bg-[#E2E8F0]/70 hover:text-[#172B45]',
+                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#356B9A]',
                       title ? 'ml-auto' : '',
                     ].join(' ')}
                     aria-label="Close dialog"
@@ -108,14 +91,12 @@ export function Modal({
               </div>
             )}
 
-            {/* Body — scrollable */}
-            <div className="scrollbar-thin flex-1 overflow-y-auto px-6 py-5">
+            <div className="scrollbar-thin flex-1 overflow-y-auto px-5 py-4 text-[#172B45]">
               {children}
             </div>
 
-            {/* Footer */}
             {footer && (
-              <div className="shrink-0 border-t border-white/8 px-6 py-4">
+              <div className="shrink-0 border-t border-[#E2E8F0] bg-[#F6F7FA] px-5 py-3.5">
                 {footer}
               </div>
             )}

@@ -10,7 +10,14 @@ ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>
       <App />
-      <ToastContainer position="top-right" theme="colored" autoClose={3200} />
+      <ToastContainer
+        position="top-right"
+        theme="light"
+        autoClose={3200}
+        hideProgressBar={false}
+        newestOnTop
+        closeOnClick
+      />
     </BrowserRouter>
   </React.StrictMode>
 );

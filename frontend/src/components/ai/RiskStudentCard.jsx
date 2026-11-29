@@ -1,161 +1,139 @@
-/**
- * RiskStudentCard — At-risk student card with risk level badge,
- * trend indicators, fail count, and subject weak areas.
- */
-
-import { motion } from 'framer-motion';
-import { AlertTriangle, User, TrendingDown, BookOpen } from 'lucide-react';
+import { User } from 'lucide-react';
 import { AIAlertBadge } from './AIAlertBadge';
 
 const RISK_CONFIG = {
   critical: {
-    border: 'border-red-500/40',
-    bg: 'bg-red-500/8',
-    glow: 'shadow-red-500/15',
-    cgpaColor: 'text-red-400',
+    border: 'border-[#EBBDBD] border-l-4 border-l-[#C74646]',
+    cgpaColor: 'text-[#C74646]',
   },
   high: {
-    border: 'border-amber-500/35',
-    bg: 'bg-amber-500/6',
-    glow: 'shadow-amber-500/10',
-    cgpaColor: 'text-amber-400',
+    border: 'border-[#F0D9A8] border-l-4 border-l-[#D69E36]',
+    cgpaColor: 'text-[#9A6B16]',
   },
   medium: {
-    border: 'border-yellow-500/30',
-    bg: 'bg-yellow-500/5',
-    glow: 'shadow-yellow-500/10',
-    cgpaColor: 'text-yellow-400',
+    border: 'border-[#E2E8F0] border-l-4 border-l-[#356B9A]',
+    cgpaColor: 'text-[#356B9A]',
   },
   low: {
-    border: 'border-white/10',
-    bg: 'bg-slate-900/60',
-    glow: 'shadow-black/10',
-    cgpaColor: 'text-slate-400',
+    border: 'border-[#E2E8F0]',
+    cgpaColor: 'text-[#172B45]',
   },
 };
 
 function RiskScoreBar({ score }) {
-  const color = score >= 60 ? '#ef4444' : score >= 35 ? '#f59e0b' : score >= 15 ? '#eab308' : '#10b981';
+  const color =
+    score >= 60 ? '#C74646' : score >= 35 ? '#D69E36' : score >= 15 ? '#356B9A' : '#27845D';
   return (
-    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-      <motion.div
-        initial={{ width: 0 }}
-        animate={{ width: `${Math.min(100, score)}%` }}
-        transition={{ duration: 0.8, ease: 'easeOut' }}
-        className="h-full rounded-full"
-        style={{ backgroundColor: color }}
+    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
+      <div
+        className="h-full rounded-full transition-all duration-300"
+        style={{ width: `${Math.min(100, score)}%`, backgroundColor: color }}
       />
     </div>
   );
 }
 
-export function RiskStudentCard({ student, delay = 0 }) {
+export function RiskStudentCard({ student }) {
   const riskLevel = student.riskLevel || 'low';
   const cfg = RISK_CONFIG[riskLevel] || RISK_CONFIG.low;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35, delay }}
-      whileHover={{ scale: 1.01, y: -2 }}
-      className={`relative rounded-2xl border backdrop-blur-xl p-4 shadow-lg transition-all duration-300
-        ${cfg.border} ${cfg.bg} ${cfg.glow}`}
-    >
+    <div className={`rounded-lg border bg-white p-4 shadow-card ${cfg.border}`}>
       <div className="flex items-start gap-3">
-        {/* Avatar */}
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-800/80 border border-white/10">
-          <User className="h-5 w-5 text-slate-400" />
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[#E2E8F0] bg-[#F8FAFC]">
+          <User className="h-4 w-4 text-[#64748B]" />
         </div>
 
-        {/* Info */}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-sm font-bold text-white">
+            <p className="text-sm font-semibold text-[#172B45]">
               {student.first_name} {student.last_name}
             </p>
-            <AIAlertBadge severity={riskLevel === 'critical' ? 'critical' : riskLevel === 'high' ? 'warning' : 'info'} label={riskLevel.toUpperCase()} />
+            <AIAlertBadge
+              severity={riskLevel === 'critical' ? 'critical' : riskLevel === 'high' ? 'warning' : 'info'}
+              label={riskLevel.toUpperCase()}
+            />
           </div>
 
-          <p className="mt-0.5 text-xs text-slate-500">{student.student_code} · {student.department_name}</p>
+          <p className="mt-0.5 font-mono text-xs text-[#64748B]">
+            {student.student_code} · {student.department_name}
+          </p>
 
-          {/* Stats row */}
-          <div className="mt-2 flex flex-wrap gap-3">
+          <div className="mt-3 grid grid-cols-4 gap-2 border-t border-[#F1F5F9] pt-2.5">
             <div>
-              <p className="text-[10px] text-slate-600 uppercase tracking-wide">CGPA</p>
-              <p className={`text-base font-black ${cfg.cgpaColor}`}>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">CGPA</p>
+              <p className={`font-mono text-sm font-semibold tabular-nums ${cfg.cgpaColor}`}>
                 {Number(student.cgpa || 0).toFixed(2)}
               </p>
             </div>
             <div>
-              <p className="text-[10px] text-slate-600 uppercase tracking-wide">Avg %</p>
-              <p className="text-base font-black text-white">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">Avg %</p>
+              <p className="font-mono text-sm font-semibold text-[#172B45] tabular-nums">
                 {Number(student.avg_percentage || 0).toFixed(1)}%
               </p>
             </div>
             <div>
-              <p className="text-[10px] text-slate-600 uppercase tracking-wide">Failures</p>
-              <p className={`text-base font-black ${Number(student.fail_count) > 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">Fails</p>
+              <p
+                className={`font-mono text-sm font-semibold tabular-nums ${
+                  Number(student.fail_count) > 0 ? 'text-[#C74646]' : 'text-[#27845D]'
+                }`}
+              >
                 {student.fail_count || 0}
               </p>
             </div>
             <div>
-              <p className="text-[10px] text-slate-600 uppercase tracking-wide">Semester</p>
-              <p className="text-base font-black text-slate-300">
-                {student.current_semester || '-'}
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">Sem</p>
+              <p className="font-mono text-sm font-semibold text-[#475569] tabular-nums">
+                {student.current_semester || '—'}
               </p>
             </div>
           </div>
 
-          {/* Risk score bar */}
-          <div>
-            <div className="mt-2 flex items-center justify-between">
-              <p className="text-[10px] text-slate-600 uppercase tracking-wide">Risk Score</p>
-              <p className="text-[10px] font-semibold text-slate-400">{student.riskScore || 0}/100</p>
+          <div className="mt-2.5">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="font-medium text-[#64748B]">Risk Score</span>
+              <span className="font-mono font-semibold text-[#172B45]">{student.riskScore || 0}/100</span>
             </div>
             <RiskScoreBar score={student.riskScore || 0} />
           </div>
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 }
 
-/**
- * Compact table row variant for admin risk table
- */
-export function RiskStudentRow({ student, index }) {
+export function RiskStudentRow({ student }) {
   const riskLevel = student.riskLevel || 'low';
 
   return (
-    <motion.tr
-      initial={{ opacity: 0, x: -8 }}
-      animate={{ opacity: 1, x: 0 }}
-      transition={{ duration: 0.3, delay: index * 0.03 }}
-      className="border-t border-white/5 hover:bg-indigo-500/5 transition-colors"
-    >
+    <tr className="border-t border-[#E2E8F0] bg-white transition-colors hover:bg-[#F8FAFC]">
       <td className="px-4 py-3">
-        <p className="text-sm font-semibold text-white">{student.first_name} {student.last_name}</p>
-        <p className="text-xs text-slate-500">{student.student_code}</p>
+        <p className="text-sm font-semibold text-[#172B45]">
+          {student.first_name} {student.last_name}
+        </p>
+        <p className="font-mono text-xs text-[#64748B]">{student.student_code}</p>
       </td>
-      <td className="px-4 py-3 text-xs text-slate-400">{student.department_name}</td>
-      <td className="px-4 py-3">
-        <span className={`text-sm font-bold ${Number(student.cgpa) < 5 ? 'text-rose-400' : 'text-slate-300'}`}>
+      <td className="px-4 py-3 text-xs text-[#475569]">{student.department_name}</td>
+      <td className="px-4 py-3 font-mono text-sm font-semibold tabular-nums">
+        <span className={Number(student.cgpa) < 5 ? 'text-[#C74646]' : 'text-[#172B45]'}>
           {Number(student.cgpa || 0).toFixed(2)}
         </span>
       </td>
-      <td className="px-4 py-3">
-        <span className={`text-sm font-bold ${Number(student.fail_count) > 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
+      <td className="px-4 py-3 font-mono text-sm font-semibold tabular-nums">
+        <span className={Number(student.fail_count) > 0 ? 'text-[#C74646]' : 'text-[#27845D]'}>
           {student.fail_count || 0}
         </span>
       </td>
-      <td className="px-4 py-3 text-sm text-slate-300">{Number(student.avg_percentage || 0).toFixed(1)}%</td>
+      <td className="px-4 py-3 font-mono text-sm text-[#172B45] tabular-nums">
+        {Number(student.avg_percentage || 0).toFixed(1)}%
+      </td>
       <td className="px-4 py-3">
         <AIAlertBadge
           severity={riskLevel === 'critical' ? 'critical' : riskLevel === 'high' ? 'warning' : 'info'}
           label={riskLevel.toUpperCase()}
         />
       </td>
-    </motion.tr>
+    </tr>
   );
 }

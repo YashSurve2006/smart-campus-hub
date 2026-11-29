@@ -9,8 +9,8 @@ export function ProtectedRoute({ roles }) {
 
   if (!hydrated) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <div className="h-12 w-12 rounded-full border-4 border-hub-blue/30 border-t-hub-purple animate-spin" />
+      <div className="min-h-screen flex items-center justify-center bg-[#F4F6F8]">
+        <div className="h-9 w-9 rounded-full border-2 border-[#E2E8F0] border-t-[#172B45] animate-spin" />
       </div>
     );
   }

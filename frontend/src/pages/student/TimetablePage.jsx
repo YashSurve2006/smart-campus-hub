@@ -1,18 +1,12 @@
-/**
- * TimetablePage — Enterprise upgrade.
- * Previous: plain spinner, no skeleton, no empty state, bare card list.
- * Now: skeleton loading, EmptyState, animated slot cards with live indicator,
- *      improved day filter pills, dark neon consistent styling.
- */
 import { useEffect, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
+import { CalendarDays, Clock, MapPin, User2, BookOpen } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import api from '../../services/api';
 import { GlassCard } from '../../components/ui/GlassCard';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Skeleton } from '../../components/ui/Skeleton';
-import { Orb, GridTexture, fadeUp } from '../../utils/animations';
-import { CalendarDays, Clock, MapPin, User2, BookOpen } from 'lucide-react';
+import { EmptyState } from '../../components/ui/EmptyState';
 
 const DAYS = [
   { v: 1, label: 'Mon', full: 'Monday' },
@@ -24,96 +18,97 @@ const DAYS = [
   { v: 7, label: 'Sun', full: 'Sunday' },
 ];
 
-/* ── Timetable slot card ── */
-function SlotCard({ entry, index }) {
+const SUBJECT_ACCENTS = ['#356B9A', '#279B91', '#5965B8', '#8067B8', '#D69E36', '#27845D'];
+
+function SlotCard({ entry, isToday, index }) {
   const now = new Date();
-  const today = now.getDay() || 7; // JS Sunday=0, convert to 7
   const [startH, startM] = (entry.start_time || '0:0').split(':').map(Number);
   const [endH, endM] = (entry.end_time || '0:0').split(':').map(Number);
   const startMin = startH * 60 + startM;
   const endMin = endH * 60 + endM;
   const nowMin = now.getHours() * 60 + now.getMinutes();
-  // Is this class happening right now (only meaningful if today matches)
-  const isLive = nowMin >= startMin && nowMin <= endMin;
+  const isLive = isToday && nowMin >= startMin && nowMin <= endMin;
+  const accent = isLive ? '#279B91' : SUBJECT_ACCENTS[index % SUBJECT_ACCENTS.length];
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 8 }}
+      initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, delay: index * 0.05 }}
+      transition={{ delay: index * 0.05, duration: 0.3 }}
       whileHover={{ y: -2 }}
-      className={[
-        'group relative rounded-2xl border p-5 transition-all duration-200',
-        isLive
-          ? 'border-emerald-500/30 bg-emerald-500/[0.05] shadow-emerald-500/10 shadow-lg'
-          : 'border-white/8 bg-slate-900/60 hover:border-white/15 hover:bg-slate-800/50',
-      ].join(' ')}
     >
-      {/* Live indicator */}
-      {isLive && (
-        <div className="absolute right-4 top-4 flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-2.5 py-1 text-[10px] font-bold text-emerald-400">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-          Live Now
-        </div>
-      )}
-
-      {/* Subject header */}
-      <div className="flex items-start gap-3">
-        <div
-          className={[
-            'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl',
-            isLive
-              ? 'bg-emerald-500/15 ring-1 ring-emerald-500/30'
-              : 'bg-indigo-500/10 ring-1 ring-indigo-500/20',
-          ].join(' ')}
-        >
-          <BookOpen className={`h-5 w-5 ${isLive ? 'text-emerald-400' : 'text-indigo-400'}`} />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-bold text-white">{entry.subject_name}</p>
-          {(entry.subject_code || entry.code) && (
-            <p className="mt-0.5 text-[11px] font-mono text-slate-500">
-              {entry.subject_code || entry.code}
-            </p>
-          )}
-        </div>
-      </div>
-
-      {/* Details grid */}
-      <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2">
-        <div className="flex items-center gap-2">
-          <Clock className="h-3.5 w-3.5 shrink-0 text-slate-600" />
-          <span className="text-xs text-slate-400 font-medium">
-            {entry.start_time?.slice(0, 5)} – {entry.end_time?.slice(0, 5)}
-          </span>
-        </div>
-        {entry.building && (
-          <div className="flex items-center gap-2">
-            <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-600" />
-            <span className="text-xs text-slate-400 truncate">
-              {entry.building} · {entry.classroom_name || entry.room}
-            </span>
+      <GlassCard
+        variant="elevated"
+        className="overflow-hidden"
+        style={{ borderTop: `3px solid ${accent}` }}
+      >
+        <div className="p-5">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex min-w-0 items-start gap-3">
+              <div
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border"
+                style={{
+                  backgroundColor: `${accent}14`,
+                  borderColor: `${accent}30`,
+                  color: accent,
+                }}
+              >
+                <BookOpen className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold text-[#172B45]">{entry.subject_name}</p>
+                {(entry.subject_code || entry.code) && (
+                  <p className="mt-0.5 font-mono text-xs font-medium text-[#64748B]">
+                    {entry.subject_code || entry.code}
+                  </p>
+                )}
+              </div>
+            </div>
+            {isLive && (
+              <span className="badge-teal shrink-0">
+                <span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-[#279B91] animate-pulse" />
+                Live Now
+              </span>
+            )}
           </div>
-        )}
-        {(entry.faculty_first_name || entry.faculty_last_name) && (
-          <div className="col-span-2 flex items-center gap-2">
-            <User2 className="h-3.5 w-3.5 shrink-0 text-slate-600" />
-            <span className="text-xs text-slate-400">
-              {entry.faculty_first_name} {entry.faculty_last_name}
-            </span>
+
+          <div className="mt-4 space-y-2 border-t border-[#F1F5F9] pt-3 text-xs text-[#475569]">
+            <div className="flex items-center gap-2 font-mono font-semibold text-[#172B45]">
+              <Clock className="h-3.5 w-3.5 shrink-0 text-[#356B9A]" />
+              <span>
+                {entry.start_time?.slice(0, 5)} – {entry.end_time?.slice(0, 5)}
+              </span>
+            </div>
+            {entry.building && (
+              <div className="flex items-center gap-2">
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-[#64748B]" />
+                <span className="truncate">
+                  {entry.building} · {entry.classroom_name || entry.room}
+                </span>
+              </div>
+            )}
+            {(entry.faculty_first_name || entry.faculty_last_name) && (
+              <div className="flex items-center gap-2">
+                <User2 className="h-3.5 w-3.5 shrink-0 text-[#64748B]" />
+                <span>
+                  {entry.faculty_first_name} {entry.faculty_last_name}
+                </span>
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        </div>
+      </GlassCard>
     </motion.div>
   );
 }
 
 export default function TimetablePage() {
   const user = useAuthStore((s) => s.user);
-  const [day, setDay] = useState(() => {
+  const todayDay = (() => {
     const d = new Date().getDay();
-    return d === 0 ? 7 : d; // default to today
-  });
+    return d === 0 ? 7 : d;
+  })();
+  const [day, setDay] = useState(todayDay);
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -121,7 +116,10 @@ export default function TimetablePage() {
   const semester = user?.profile?.semester;
 
   useEffect(() => {
-    if (!deptId) return;
+    if (!deptId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     (async () => {
       try {
@@ -138,105 +136,63 @@ export default function TimetablePage() {
   const selectedDay = DAYS.find((d) => d.v === day);
 
   return (
-    <div className="relative space-y-8">
-      <Orb className="h-80 w-80 -left-20 -top-16 bg-blue-600/10" />
-      <Orb className="h-64 w-64 right-0 top-24 bg-indigo-600/8" />
-      <GridTexture />
-
-      {/* ── Header ── */}
+    <div className="space-y-6">
       <PageHeader
-        breadcrumb="Student · Timetable"
-        title="Timetable"
-        subtitle="Filter by weekday — synced with your department & semester."
+        breadcrumb="Student · Schedule"
+        title="Weekly Timetable"
+        subtitle="Class schedule synchronized with your enrolled department and semester."
+        accent="teal"
       />
 
-      {/* ── Day filter ── */}
-      <motion.div {...fadeUp(0.06)} className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-1.5 rounded-xl border border-[#E2E8F0] bg-white p-2 shadow-card">
         {DAYS.map((d) => {
           const isActive = day === d.v;
           return (
-            <motion.button
+            <button
               key={d.v}
               type="button"
               onClick={() => setDay(d.v)}
-              whileHover={{ scale: 1.03 }}
-              whileTap={{ scale: 0.97 }}
-              className={[
-                'relative rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-200',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500',
-                isActive
-                  ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-lg shadow-indigo-500/25'
-                  : 'border border-white/8 bg-slate-900/60 text-slate-400 hover:border-white/15 hover:text-slate-200',
-              ].join(' ')}
+              className={`relative rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors ${
+                isActive ? 'text-white' : 'text-[#64748B] hover:bg-[#F6F7FA] hover:text-[#172B45]'
+              }`}
             >
-              {/* Mobile: short label */}
-              <span className="sm:hidden">{d.label}</span>
-              {/* Desktop: full label */}
-              <span className="hidden sm:inline">{d.full}</span>
-            </motion.button>
+              {isActive && (
+                <motion.span
+                  layoutId="studentDayTab"
+                  transition={{ type: 'spring', stiffness: 360, damping: 30 }}
+                  className="absolute inset-0 rounded-lg bg-[#172B45]"
+                />
+              )}
+              <span className="relative z-10 sm:hidden">{d.label}</span>
+              <span className="relative z-10 hidden sm:inline">{d.full}</span>
+            </button>
           );
         })}
-      </motion.div>
-
-      {/* ── Slot list ── */}
-      <div>
-        <AnimatePresence mode="wait">
-          {loading ? (
-            <motion.div
-              key="loading"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
-            >
-              {Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} className="rounded-2xl border border-white/8 bg-slate-900/60 p-5 space-y-4">
-                  <div className="flex items-center gap-3">
-                    <Skeleton className="h-10 w-10 shrink-0" rounded="rounded-xl" />
-                    <div className="space-y-2 flex-1">
-                      <Skeleton className="h-4 w-32" rounded="rounded-full" />
-                      <Skeleton className="h-3 w-20" rounded="rounded-full" />
-                    </div>
-                  </div>
-                  <Skeleton className="h-3 w-full" rounded="rounded-full" />
-                  <Skeleton className="h-3 w-3/4" rounded="rounded-full" />
-                </div>
-              ))}
-            </motion.div>
-          ) : entries.length > 0 ? (
-            <motion.div
-              key={`day-${day}`}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
-            >
-              {entries.map((e, i) => (
-                <SlotCard key={e.id} entry={e} index={i} />
-              ))}
-            </motion.div>
-          ) : (
-            <motion.div
-              key="empty"
-              initial={{ opacity: 0, scale: 0.97 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0 }}
-              className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-white/10 py-20 text-center"
-            >
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-white/8 bg-white/[0.02]">
-                <CalendarDays className="h-7 w-7 text-slate-600" />
-              </div>
-              <p className="text-sm font-semibold text-slate-400">
-                No slots scheduled for {selectedDay?.full}
-              </p>
-              <p className="text-xs text-slate-600">
-                Try selecting a different day or check with your department.
-              </p>
-            </motion.div>
-          )}
-        </AnimatePresence>
       </div>
+
+      {loading ? (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="space-y-3 rounded-lg border border-[#E2E8F0] bg-white p-5">
+              <Skeleton className="h-5 w-40" />
+              <Skeleton className="h-3.5 w-28" />
+              <Skeleton className="h-3.5 w-full" />
+            </div>
+          ))}
+        </div>
+      ) : entries.length > 0 ? (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {entries.map((e, i) => (
+            <SlotCard key={e.id} entry={e} isToday={day === todayDay} index={i} />
+          ))}
+        </div>
+      ) : (
+        <EmptyState
+          icon={CalendarDays}
+          title={`No classes scheduled for ${selectedDay?.full}`}
+          description="Select another weekday above to inspect the rest of your timetable."
+        />
+      )}
     </div>
   );
 }

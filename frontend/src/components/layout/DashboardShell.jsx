@@ -1,269 +1,109 @@
-/**
- * DashboardShell v3 — Ultra Enterprise Shell
- *
- * Updates:
- * - Smart back button
- * - Advanced floating sidebar
- * - Better header UX
- * - Breadcrumb support
- * - Improved animations
- * - Better responsive behavior
- * - Premium glassmorphism
- * - Role-aware gradients
- */
-
 import { useMemo, useState, useEffect } from 'react';
-
-import {
-  Link,
-  NavLink,
-  Outlet,
-  useLocation,
-  useNavigate,
-} from 'react-router-dom';
-
-import {
-  motion,
-  AnimatePresence,
-} from 'framer-motion';
-
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   LogOut,
   Menu,
-  Monitor,
-  Moon,
-  Sparkles,
-  Sun,
   Wifi,
   WifiOff,
   X,
-  ChevronLeft,
-  ArrowLeft,
+  PanelLeftClose,
+  PanelLeftOpen,
   ChevronRight,
+  GraduationCap,
+  UserCircle,
+  ExternalLink,
+  Bell,
 } from 'lucide-react';
-
 import api from '../../services/api';
-
 import { disconnectSocket } from '../../services/socket';
-
 import { useAuthStore } from '../../store/authStore';
-
-import {
-  studentNav,
-  facultyNav,
-  adminNav,
-} from '../../data/navLinks';
-
+import { studentNav, facultyNav, adminNav } from '../../data/navLinks';
 import { NotificationCenter } from '../dashboard/NotificationCenter';
-
 import { AIAssistant } from '../dashboard/AIAssistant';
-
-import { useThemeStore } from '../../store/themeStore';
-
 import { useSocketStore } from '../../store/socketStore';
 
-/* ───────────────────────────────────────────── */
+const navByRole = { student: studentNav, faculty: facultyNav, admin: adminNav };
 
-const navByRole = {
-  student: studentNav,
-  faculty: facultyNav,
-  admin: adminNav,
+const NAV_GROUPS = {
+  admin: [
+    { label: 'Overview',                 keys: ['/admin/dashboard'] },
+    { label: 'Directory',                keys: ['/admin/students', '/admin/faculty'] },
+    { label: 'Academics & Operations',   keys: ['/admin/assignments', '/admin/results', '/admin/notices', '/admin/events'] },
+    { label: 'Analytics & AI',           keys: ['/admin/analytics', '/admin/ai-results'] },
+    { label: 'Governance & Account',     keys: ['/admin/notifications', '/admin/audit', '/admin/files', '/admin/profile'] },
+  ],
+  faculty: [
+    { label: 'Workspace',          keys: ['/faculty/dashboard', '/faculty/timetable'] },
+    { label: 'Academic Delivery',  keys: ['/faculty/attendance', '/faculty/assignments', '/faculty/results'] },
+    { label: 'Campus & Insights',  keys: ['/faculty/notices', '/faculty/events', '/faculty/ai-results'] },
+    { label: 'Account',            keys: ['/faculty/notifications', '/faculty/files', '/faculty/profile'] },
+  ],
+  student: [
+    { label: 'Academic Home',          keys: ['/student/dashboard', '/student/timetable'] },
+    { label: 'Coursework & Records',   keys: ['/student/attendance', '/student/assignments', '/student/results', '/student/ai-results'] },
+    { label: 'Campus Life',            keys: ['/student/notices', '/student/events', '/student/campus'] },
+    { label: 'Account',                keys: ['/student/notifications', '/student/files', '/student/profile'] },
+  ],
 };
 
-/* ─────────────────────────────────────────────
-   Avatar
-───────────────────────────────────────────── */
+/* ─────────────────────── HELPERS ─────────────────────── */
 
-function UserAvatar({
-  user,
-  size = 'sm',
-}) {
-  const name =
-    `${user?.firstName || ''} ${user?.lastName || ''}`.trim() ||
-    user?.email ||
-    '?';
+function getInitials(name) {
+  return name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
+}
 
-  const initials = name
-    .split(' ')
-    .map((w) => w[0])
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
+function formatSegment(seg) {
+  const map = {
+    'ai-results': 'Academic Intelligence',
+    dashboard: 'Dashboard', students: 'Student Directory', faculty: 'Faculty Directory',
+    notices: 'Notices', assignments: 'Assignments', events: 'Campus Events',
+    notifications: 'Notifications', analytics: 'Analytics', results: 'Results & Grades',
+    audit: 'Audit Logs', files: 'File Repository', profile: 'Profile',
+    attendance: 'Attendance', timetable: 'Timetable', campus: 'Campus Map',
+  };
+  return map[seg] || seg.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+}
 
-  const palettes = [
-    'from-indigo-500 via-violet-500 to-purple-500',
-    'from-blue-500 via-cyan-500 to-teal-500',
-    'from-emerald-500 via-teal-500 to-cyan-500',
-    'from-amber-500 via-orange-500 to-rose-500',
-    'from-rose-500 via-pink-500 to-fuchsia-500',
-  ];
+/* ─────────────────────── AVATAR ─────────────────────── */
 
-  const palette =
-    palettes[
-    (initials.charCodeAt(0) || 0) %
-    palettes.length
-    ];
-
-  const sz =
-    size === 'sm'
-      ? 'h-8 w-8 text-xs'
-      : 'h-10 w-10 text-sm';
-
+function UserAvatar({ user, size = 'sm' }) {
+  const name = `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || user?.email || '?';
+  const initials = getInitials(name || '?');
+  const sz = size === 'sm' ? 'h-8 w-8 text-xs' : 'h-9 w-9 text-xs';
   return (
-    <div
-      className={[
-        `shrink-0 flex items-center justify-center rounded-xl font-bold text-white`,
-        `bg-gradient-to-br ${palette}`,
-        'shadow-lg ring-1 ring-white/20',
-        sz,
-      ].join(' ')}
-    >
+    <div className={`shrink-0 flex items-center justify-center rounded-md border border-[#C5D9EB] bg-[#EAF3FB] font-bold text-[#172B45] ${sz}`}>
       {initials}
     </div>
   );
 }
 
-/* ─────────────────────────────────────────────
-   Nav Divider
-───────────────────────────────────────────── */
+/* ─────────────────────── NAV ITEM ─────────────────────── */
 
-function NavDivider({ label }) {
-  return (
-    <div className="mt-5 mb-1.5 px-3">
-      <p
-        className="
-          text-[9px]
-          font-black
-          uppercase
-          tracking-[0.15em]
-          text-slate-700
-        "
-      >
-        {label}
-      </p>
-    </div>
-  );
-}
-
-/* ─────────────────────────────────────────────
-   Admin Groups
-───────────────────────────────────────────── */
-
-const adminNavGroups = [
-  {
-    label: 'Overview',
-    keys: ['/admin/dashboard'],
-  },
-
-  {
-    label: 'People',
-    keys: [
-      '/admin/students',
-      '/admin/faculty',
-    ],
-  },
-
-  {
-    label: 'Content',
-    keys: [
-      '/admin/notices',
-      '/admin/events',
-      '/admin/files',
-    ],
-  },
-
-  {
-    label: 'Intelligence',
-    keys: [
-      '/admin/analytics',
-      '/admin/results',
-      '/admin/ai-results',
-    ],
-  },
-
-  {
-    label: 'System',
-    keys: [
-      '/admin/notifications',
-      '/admin/audit',
-      '/admin/profile',
-    ],
-  },
-];
-
-/* ─────────────────────────────────────────────
-   Nav Item
-───────────────────────────────────────────── */
-
-function NavItemLink({
-  to,
-  label,
-  Icon,
-  onClose,
-}) {
+function NavItemLink({ to, label, Icon, collapsed, onClose }) {
   return (
     <NavLink
       to={to}
       onClick={onClose}
-      className={({ isActive }) =>
-        [
-          'group relative flex items-center gap-3 rounded-xl px-3 py-2.5',
-          'text-sm font-medium transition-all duration-200',
-          isActive
-            ? 'nav-item-active'
-            : 'nav-item-inactive',
-        ].join(' ')
-      }
+      title={collapsed ? label : undefined}
+      className={({ isActive }) => [
+        'group relative flex items-center rounded-md px-3 py-2 text-[13px] font-medium transition-all duration-150',
+        collapsed ? 'justify-center px-2' : 'gap-2.5',
+        isActive ? 'nav-item-active' : 'nav-item-inactive',
+      ].join(' ')}
     >
       {({ isActive }) => (
         <>
-          {/* Active pill */}
-          {isActive && (
-            <motion.span
-              layoutId="nav-active-pill"
-              className="
-                absolute left-0 top-2 bottom-2
-                w-1 rounded-r-full
-                bg-indigo-400
-              "
-              transition={{
-                type: 'spring',
-                stiffness: 400,
-                damping: 35,
-              }}
-            />
-          )}
-
-          {/* Icon */}
-          <Icon
-            className={[
-              'h-4 w-4 shrink-0 transition-all duration-200',
-              isActive
-                ? `
-                  text-indigo-400
-                  drop-shadow-[0_0_6px_rgba(99,102,241,0.8)]
-                `
-                : `
-                  text-slate-600
-                  group-hover:text-slate-400
-                `,
-            ].join(' ')}
-          />
-
-          {/* Label */}
-          <span className="truncate">
-            {label}
-          </span>
-
-          {/* Hover glow */}
-          {isActive && (
-            <span
-              className="
-                absolute inset-0 rounded-xl
-                bg-indigo-500/5
-                pointer-events-none
-              "
-            />
+          <Icon className={[
+            'h-4 w-4 shrink-0 transition-transform duration-150',
+            isActive ? 'text-white' : 'text-slate-400 group-hover:text-slate-100 group-hover:scale-105',
+          ].join(' ')} />
+          {!collapsed && <span className="truncate">{label}</span>}
+          {/* Tooltip on hover when collapsed */}
+          {collapsed && (
+            <span className="pointer-events-none absolute left-full ml-2.5 hidden whitespace-nowrap rounded-md border border-[#2B4A6A] bg-[#1E3A5A] px-2.5 py-1.5 text-xs font-medium text-white shadow-lg group-hover:block z-50">
+              {label}
+            </span>
           )}
         </>
       )}
@@ -271,680 +111,352 @@ function NavItemLink({
   );
 }
 
-/* ─────────────────────────────────────────────
-   Admin Grouped Nav
-───────────────────────────────────────────── */
+/* ─────────────────────── GROUPED NAV ─────────────────────── */
 
-function AdminNavGrouped({
-  items,
-  onClose,
-}) {
+function GroupedNav({ role, items, collapsed, onClose }) {
+  const groups = NAV_GROUPS[role] || NAV_GROUPS.student;
+  const groupedKeys = new Set(groups.flatMap(g => g.keys));
+  const ungrouped = items.filter(it => !groupedKeys.has(it.to));
+
   return (
-    <>
-      {adminNavGroups.map((group) => {
-        const groupItems = items.filter(
-          (item) =>
-            group.keys.some(
-              (k) =>
-                item.to === k ||
-                item.to.startsWith(k + '/')
-            )
+    <div className="space-y-5">
+      {groups.map((group) => {
+        const groupItems = items.filter(item =>
+          group.keys.some(k => item.to === k || item.to.startsWith(`${k}/`))
         );
-
         if (!groupItems.length) return null;
-
         return (
           <div key={group.label}>
-            <NavDivider label={group.label} />
-
-            {groupItems.map(
-              ({
-                to,
-                label,
-                icon: Icon,
-              }) => (
-                <NavItemLink
-                  key={to}
-                  to={to}
-                  label={label}
-                  Icon={Icon}
-                  onClose={onClose}
-                />
-              )
+            {!collapsed && (
+              <p className="mb-1.5 px-3 text-[9.5px] font-bold uppercase tracking-widest text-slate-500">
+                {group.label}
+              </p>
             )}
+            {collapsed && <div className="my-2 mx-auto w-5 border-t border-white/10" />}
+            <div className="space-y-0.5">
+              {groupItems.map(({ to, label, icon: Icon }) => (
+                <NavItemLink key={to} to={to} label={label} Icon={Icon} collapsed={collapsed} onClose={onClose} />
+              ))}
+            </div>
           </div>
         );
       })}
-    </>
+      {ungrouped.length > 0 && (
+        <div className="space-y-0.5">
+          {ungrouped.map(({ to, label, icon: Icon }) => (
+            <NavItemLink key={to} to={to} label={label} Icon={Icon} collapsed={collapsed} onClose={onClose} />
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
-/* ─────────────────────────────────────────────
-   MAIN SHELL
-───────────────────────────────────────────── */
+/* ─────────────────────── MAIN SHELL ─────────────────────── */
 
 export function DashboardShell() {
-  const user = useAuthStore(
-    (s) => s.user
-  );
+  const user = useAuthStore(s => s.user);
+  const logoutStore = useAuthStore(s => s.logout);
+  const socketConn = useSocketStore(s => s.connected);
 
-  const logoutStore = useAuthStore(
-    (s) => s.logout
-  );
-
-  const themeMode = useThemeStore(
-    (s) => s.mode
-  );
-
-  const setThemeMode = useThemeStore(
-    (s) => s.setMode
-  );
-
-  const socketConn = useSocketStore(
-    (s) => s.connected
-  );
-
-  const [sidebarOpen, setSidebarOpen] =
-    useState(false);
-
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const location = useLocation();
-
   const navigate = useNavigate();
 
-  /* ───────────────────────────────────────────── */
-
-  function cycleTheme() {
-    const next =
-      themeMode === 'light'
-        ? 'dark'
-        : themeMode === 'dark'
-          ? 'system'
-          : 'light';
-
-    setThemeMode(next);
-  }
-
-  /* ───────────────────────────────────────────── */
-
-  const items =
-    navByRole[user?.role] || studentNav;
-
-  const isAdmin =
-    user?.role === 'admin';
-
-  /* ───────────────────────────────────────────── */
+  const role = user?.role || 'student';
+  const items = navByRole[role] || studentNav;
 
   async function handleLogout() {
-    try {
-      await api.post('/auth/logout');
-    } catch {
-      /* ignore */
-    }
-
+    try { await api.post('/auth/logout'); } catch { /* ignore */ }
     disconnectSocket();
-
     logoutStore();
-
     window.location.href = '/login';
   }
 
-  /* ───────────────────────────────────────────── */
+  const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || 'User';
+  const departmentLabel = user?.profile?.departmentCode || user?.profile?.departmentName || null;
 
-  const fullName =
-    [user?.firstName, user?.lastName]
-      .filter(Boolean)
-      .join(' ') || 'User';
-
-  const closeSidebar = () =>
-    setSidebarOpen(false);
-
-  /* track desktop breakpoint so Framer Motion doesn't override md:translate-x-0 */
-  const [isDesktop, setIsDesktop] = useState(
-    () => typeof window !== 'undefined' && window.innerWidth >= 768
+  const breadcrumbs = useMemo(
+    () => location.pathname.split('/').filter(Boolean),
+    [location.pathname]
   );
+  const currentPageTitle = breadcrumbs.length
+    ? formatSegment(breadcrumbs[breadcrumbs.length - 1])
+    : 'Dashboard';
 
-  useEffect(() => {
-    function onResize() {
-      setIsDesktop(window.innerWidth >= 768);
-    }
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
+  const closeSidebar = () => setSidebarOpen(false);
 
-  /* On desktop the sidebar is always visible (x:0).
-     On mobile it slides in only when sidebarOpen. */
-  const sidebarX = isDesktop ? 0 : sidebarOpen ? 0 : '-100%';
+  useEffect(() => { setProfileMenuOpen(false); }, [location.pathname]);
 
-  const roleAccent = {
-    admin: 'text-violet-400',
-    faculty: 'text-cyan-400',
-    student: 'text-indigo-400',
-  }[user?.role] || 'text-indigo-400';
+  const roleLabel = role === 'admin' ? 'Administration' : role === 'faculty' ? 'Faculty Portal' : 'Student Portal';
+  const roleAccent = role === 'admin' ? '#D69E36' : role === 'faculty' ? '#356B9A' : '#279B91';
 
-  /* ─────────────────────────────────────────────
-     Breadcrumbs
-  ───────────────────────────────────────────── */
-
-  const breadcrumbs = useMemo(() => {
-    return location.pathname
-      .split('/')
-      .filter(Boolean);
-  }, [location.pathname]);
-
-  /* ───────────────────────────────────────────── */
+  /* Current date */
+  const today = new Date().toLocaleDateString('en-IN', { weekday: 'short', month: 'short', day: 'numeric' });
 
   return (
-    <div className="dark min-h-screen">
+    <div className="min-h-screen bg-[#F3F5F9] text-[#172B45]">
 
-      {/* Background */}
-      <div
-        className="fixed inset-0 pointer-events-none"
-        style={{
-          background: '#050914',
-        }}
-      />
+      {/* Mobile backdrop */}
+      <AnimatePresence>
+        {sidebarOpen && (
+          <motion.div
+            key="backdrop"
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-30 bg-[#0F1F33]/60 md:hidden"
+            onClick={closeSidebar}
+            aria-hidden="true"
+          />
+        )}
+      </AnimatePresence>
 
-      {/* Mesh */}
-      <div
-        className="fixed inset-0 pointer-events-none"
-        style={{
-          background: `
-            radial-gradient(ellipse 90% 70% at 15% 5%, rgba(99,102,241,0.16) 0%, transparent 55%),
-            radial-gradient(ellipse 70% 55% at 85% 90%, rgba(139,92,246,0.13) 0%, transparent 50%),
-            radial-gradient(ellipse 60% 45% at 80% 15%, rgba(59,130,246,0.09) 0%, transparent 45%),
-            radial-gradient(ellipse 50% 40% at 45% 70%, rgba(6,182,212,0.07) 0%, transparent 40%)
-          `,
-        }}
-      />
+      {/* Premium Navy Sidebar */}
+      <motion.aside
+        animate={{ width: collapsed ? 72 : 256 }}
+        transition={{ type: 'spring', stiffness: 320, damping: 30 }}
+        className={[
+          'fixed inset-y-0 left-0 z-40 flex flex-col inst-sidebar text-white',
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0',
+        ].join(' ')}
+        style={{ overflow: 'hidden' }}
+      >
+        {/* Subtle ambient glow */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute top-0 right-0 h-64 w-32 opacity-[0.07]"
+          style={{ background: 'radial-gradient(ellipse at top right, #356B9A, transparent 70%)' }}
+        />
 
-      {/* Texture */}
-      <div className="fixed inset-0 pointer-events-none grid-texture-fine" />
-
-      <div className="relative min-h-screen">
-
-        {/* Mobile Menu */}
-        <button
-          type="button"
-          aria-label="Open navigation menu"
-          className="
-            fixed left-4 top-4 z-50
-            rounded-xl border border-white/10
-            bg-white/[0.06]
-            p-2.5 text-white
-            shadow-xl backdrop-blur-xl
-            md:hidden
-          "
-          onClick={() =>
-            setSidebarOpen(true)
-          }
-        >
-          <Menu className="h-5 w-5" />
-        </button>
-
-        {/* Overlay */}
-        <AnimatePresence>
-          {sidebarOpen && (
-            <motion.div
-              key="overlay"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{
-                duration: 0.2,
-              }}
-              className="
-                fixed inset-0 z-30
-                bg-black/60
-                backdrop-blur-md
-                md:hidden
-              "
-              onClick={closeSidebar}
-            />
-          )}
-        </AnimatePresence>
-
-        {/* SIDEBAR */}
-        <motion.aside
-          initial={false}
-          animate={{
-            x: sidebarX,
-          }}
-          transition={{
-            duration: 0.3,
-            ease: [
-              0.25,
-              0.46,
-              0.45,
-              0.94,
-            ],
-          }}
-          className={[
-            'fixed z-40 flex flex-col',
-
-            'md:translate-x-0 md:transition-none',
-            'md:top-4 md:bottom-4 md:left-4 md:w-60 md:rounded-3xl',
-
-            'top-0 bottom-0 left-0 w-64',
-
-            'border border-white/[0.08] backdrop-blur-3xl',
-
-            'glass-sidebar',
-          ].join(' ')}
-        >
-          {/* Ambient */}
-          <div className="pointer-events-none absolute inset-0 rounded-3xl overflow-hidden">
-            <div className="absolute -top-20 -left-10 h-48 w-48 rounded-full bg-indigo-600/15 blur-3xl" />
-
-            <div className="absolute -bottom-16 -right-8 h-40 w-40 rounded-full bg-violet-600/12 blur-3xl" />
-          </div>
-
-          {/* Logo */}
-          <div className="relative flex shrink-0 items-center justify-between gap-2 px-4 py-5">
-
-            <Link
-              to="/"
-              className="flex items-center gap-2.5 hover:opacity-90 transition-opacity"
-            >
-              <div
-                className="
-                  relative flex h-9 w-9 items-center justify-center
-                  rounded-xl
-                  bg-gradient-to-br
-                  from-indigo-500
-                  via-violet-500
-                  to-purple-600
-                  shadow-xl shadow-indigo-500/30
-                "
-              >
-                <Sparkles className="h-4 w-4 text-white" />
-
-                <div
-                  className="
-                    absolute inset-0 rounded-xl
-                    bg-gradient-to-br
-                    from-indigo-400/20
-                    to-transparent
-                  "
-                />
-              </div>
-
-              <div className="leading-tight">
-                <p
-                  className="
-                    text-sm font-black
-                    text-white tracking-tight
-                  "
-                >
-                  Smart Campus
-                </p>
-
-                <p
-                  className={`
-                    text-[10px]
-                    font-semibold uppercase
-                    tracking-[0.12em]
-                    ${roleAccent}
-                  `}
-                >
-                  {user?.role || 'Hub'}
-                </p>
-              </div>
-            </Link>
-
-            {/* Mobile Close */}
-            <button
-              type="button"
-              aria-label="Close navigation menu"
-              className="
-                rounded-lg p-1.5
-                text-slate-600
-                hover:text-white
-                transition md:hidden
-              "
-              onClick={closeSidebar}
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-
-          {/* Nav */}
-          <nav
-            className="
-              scrollbar-thin relative
-              flex-1 overflow-y-auto
-              px-2.5 pb-4
-            "
-          >
-            {isAdmin ? (
-              <AdminNavGrouped
-                items={items}
-                onClose={closeSidebar}
-              />
-            ) : (
-              <div className="space-y-0.5 pt-1">
-                {items.map(
-                  ({
-                    to,
-                    label,
-                    icon: Icon,
-                  }) => (
-                    <NavItemLink
-                      key={to}
-                      to={to}
-                      label={label}
-                      Icon={Icon}
-                      onClose={closeSidebar}
-                    />
-                  )
-                )}
+        {/* Brand bar */}
+        <div className={`flex h-16 shrink-0 items-center border-b border-white/10 px-4 ${
+          collapsed ? 'justify-center' : 'gap-3'
+        }`}>
+          <Link to="/" className="flex items-center gap-3 min-w-0">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#356B9A] text-white shadow-lg">
+              <GraduationCap className="h-5 w-5" />
+            </div>
+            {!collapsed && (
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-bold tracking-tight text-white leading-tight">Smart Campus Hub</p>
+                <div className="flex items-center gap-1.5 mt-0.5">
+                  <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ backgroundColor: roleAccent }} />
+                  <p className="truncate text-[11px] font-medium text-slate-300">{roleLabel}</p>
+                </div>
               </div>
             )}
-          </nav>
+          </Link>
 
-          {/* User Card */}
-          <div className="relative shrink-0 border-t border-white/[0.06] p-3">
+          <button
+            type="button"
+            aria-label="Close navigation menu"
+            onClick={closeSidebar}
+            className="ml-auto rounded-md p-1.5 text-slate-400 hover:bg-white/10 hover:text-white md:hidden"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
 
-            <div
-              className="
-                rounded-2xl border border-white/[0.06]
-                bg-white/[0.04]
-                p-3
-              "
-            >
-              <div className="mb-3 flex items-center gap-2.5">
+        {/* Navigation */}
+        <nav className="scrollbar-thin flex-1 overflow-y-auto px-2.5 py-4" aria-label="Sidebar navigation">
+          <GroupedNav role={role} items={items} collapsed={collapsed} onClose={closeSidebar} />
+        </nav>
 
-                <UserAvatar
-                  user={user}
-                  size="sm"
-                />
-
-                <div className="min-w-0 flex-1">
-                  <p
-                    className="
-                      truncate text-xs
-                      font-bold text-white
-                    "
-                  >
-                    {fullName}
-                  </p>
-
-                  <p
-                    className="
-                      truncate text-[10px]
-                      text-slate-600
-                    "
-                  >
-                    {user?.email}
-                  </p>
+        {/* Sidebar footer — user card */}
+        <div className="shrink-0 border-t border-white/10 p-3">
+          {!collapsed ? (
+            <div className="rounded-lg bg-[#102238]/80 p-3 border border-white/8">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-bold text-xs text-white"
+                  style={{ background: `linear-gradient(135deg, ${roleAccent}99, ${roleAccent})` }}
+                >
+                  {getInitials(fullName)}
                 </div>
-
-                {/* Connection */}
-                <span
-                  title={
-                    socketConn
-                      ? 'Connected'
-                      : 'Disconnected'
-                  }
-                  className={[
-                    'h-2 w-2 shrink-0 rounded-full',
-                    socketConn
-                      ? `
-                        bg-emerald-400
-                        shadow-[0_0_6px_rgba(52,211,153,0.8)]
-                      `
-                      : 'bg-rose-500',
-                  ].join(' ')}
-                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-semibold text-white">{fullName}</p>
+                  <p className="truncate font-mono text-[10px] text-slate-400">{user?.email}</p>
+                </div>
               </div>
-
-              {/* Logout */}
               <button
                 type="button"
                 onClick={handleLogout}
-                className={[
-                  'flex w-full items-center justify-center gap-2',
-
-                  'rounded-xl border border-rose-500/15 bg-rose-500/[0.06]',
-
-                  'py-2 text-xs font-semibold text-rose-400/80',
-
-                  'transition-all duration-200 hover:bg-rose-500/12 hover:text-rose-300',
-                ].join(' ')}
+                className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-md border border-white/10 bg-white/5 py-1.5 text-xs font-medium text-slate-300 transition-all hover:bg-[#C74646]/80 hover:border-[#C74646]/50 hover:text-white"
               >
                 <LogOut className="h-3.5 w-3.5" />
-
                 Sign out
               </button>
             </div>
-          </div>
-        </motion.aside>
-
-        {/* MAIN */}
-        <div className="relative min-h-screen md:ml-[17rem]">
-
-          {/* HEADER */}
-          <motion.header
-            initial={{
-              opacity: 0,
-              y: -8,
-            }}
-            animate={{
-              opacity: 1,
-              y: 0,
-            }}
-            transition={{
-              duration: 0.4,
-            }}
-            className={[
-              'sticky top-0 z-20',
-
-              'border-b border-white/[0.06]',
-
-              'backdrop-blur-2xl',
-
-              'px-4 py-3 md:px-8',
-            ].join(' ')}
-            style={{
-              background:
-                'rgba(5,9,20,0.80)',
-            }}
-          >
-            <div
-              className="
-                mx-auto flex max-w-7xl
-                items-center justify-between gap-4
-              "
+          ) : (
+            <button
+              type="button"
+              onClick={handleLogout}
+              title="Sign out"
+              className="flex w-full items-center justify-center rounded-md py-2 text-slate-400 hover:bg-[#C74646]/70 hover:text-white transition-colors"
             >
+              <LogOut className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+      </motion.aside>
 
-              {/* LEFT */}
-              <div className="flex items-center gap-4 min-w-0">
+      {/* Main Content Wrapper */}
+      <div
+        className={`flex min-h-screen flex-col transition-all duration-300 ${
+          collapsed ? 'md:pl-[72px]' : 'md:pl-64'
+        }`}
+      >
+        {/* Header */}
+        <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-[#E2E8F0] bg-white/95 backdrop-blur-[4px] px-4 sm:px-6 lg:px-8"
+          style={{ boxShadow: '0 1px 3px rgba(23,43,69,0.06)' }}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            {/* Mobile menu toggle */}
+            <button
+              type="button"
+              aria-label="Open navigation menu"
+              onClick={() => setSidebarOpen(true)}
+              className="rounded-md border border-[#E2E8F0] bg-white p-2 text-[#172B45] hover:bg-[#F6F7FA] md:hidden"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
 
-                {/* Back Button */}
-                <motion.button
-                  whileHover={{
-                    scale: 1.04,
-                    x: -2,
-                  }}
-                  whileTap={{
-                    scale: 0.95,
-                  }}
-                  onClick={() => {
-                    if (
-                      window.history.length > 1
-                    ) {
-                      navigate(-1);
-                    } else {
-                      navigate('/');
-                    }
-                  }}
-                  className="
-                    group flex h-10 w-10 shrink-0
-                    items-center justify-center
-                    rounded-2xl
-                    border border-white/[0.08]
-                    bg-white/[0.04]
-                    transition-all duration-300
-                    hover:border-indigo-500/20
-                    hover:bg-indigo-500/[0.08]
-                  "
-                >
-                  <ArrowLeft
-                    className="
-                      h-4 w-4 text-slate-400
-                      transition-all duration-300
-                      group-hover:text-white
-                    "
-                  />
-                </motion.button>
+            {/* Desktop collapse */}
+            <button
+              type="button"
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              onClick={() => setCollapsed(v => !v)}
+              className="hidden rounded-md border border-[#E2E8F0] bg-[#F6F7FA] p-1.5 text-[#475569] transition-colors hover:bg-[#EAF3FB] hover:text-[#172B45] hover:border-[#C5D9EB] md:inline-flex"
+            >
+              {collapsed
+                ? <PanelLeftOpen className="h-4 w-4" />
+                : <PanelLeftClose className="h-4 w-4" />
+              }
+            </button>
 
-                {/* Greeting */}
-                <div className="hidden sm:flex items-center gap-3 min-w-0">
-
-                  <div
-                    className="
-                      h-1.5 w-1.5 rounded-full
-                      bg-indigo-400
-                      shadow-[0_0_6px_rgba(99,102,241,0.9)]
-                    "
-                  />
-
-                  <div className="min-w-0">
-
-                    {/* Breadcrumb */}
-                    <div className="flex items-center gap-1 text-[10px] uppercase tracking-[0.12em] text-slate-600">
-
-                      {breadcrumbs.map(
-                        (crumb, idx) => (
-                          <div
-                            key={idx}
-                            className="flex items-center gap-1"
-                          >
-                            {idx > 0 && (
-                              <ChevronRight className="h-3 w-3" />
-                            )}
-
-                            <span>
-                              {crumb.replace(
-                                '-',
-                                ' '
-                              )}
-                            </span>
-                          </div>
-                        )
-                      )}
-                    </div>
-
-                    <p
-                      className="
-                        text-sm font-bold text-white
-                        truncate max-w-[240px]
-                      "
-                    >
-                      Welcome back, {fullName}
-                    </p>
-                  </div>
-                </div>
+            {/* Breadcrumb + title */}
+            <div className="min-w-0">
+              <div className="hidden sm:flex items-center gap-1 text-[11px] font-medium text-[#94A3B8]">
+                {breadcrumbs.map((crumb, idx) => (
+                  <span key={idx} className="flex items-center gap-1">
+                    {idx > 0 && <ChevronRight className="h-3 w-3 text-[#CBD5E1]" />}
+                    <span className={idx === breadcrumbs.length - 1 ? 'text-[#64748B]' : ''}>
+                      {formatSegment(crumb)}
+                    </span>
+                  </span>
+                ))}
               </div>
-
-              {/* RIGHT */}
-              <div className="ml-auto flex items-center gap-2">
-
-                {/* Theme */}
-                <button
-                  type="button"
-                  onClick={cycleTheme}
-                  title={`Theme: ${themeMode}`}
-                  className={[
-                    'rounded-xl border border-white/[0.08] bg-white/[0.04] p-2 text-slate-500',
-
-                    'transition-all duration-200 hover:border-white/15 hover:text-white hover:bg-white/[0.07]',
-                  ].join(' ')}
-                >
-                  {themeMode ===
-                    'light' ? (
-                    <Sun className="h-4 w-4" />
-                  ) : themeMode ===
-                    'dark' ? (
-                    <Moon className="h-4 w-4" />
-                  ) : (
-                    <Monitor className="h-4 w-4" />
-                  )}
-                </button>
-
-                {/* Socket */}
-                <span
-                  title={
-                    socketConn
-                      ? 'Realtime: connected'
-                      : 'Realtime: disconnected'
-                  }
-                  className="
-                    hidden sm:flex items-center gap-1.5
-                    rounded-xl border border-white/[0.08]
-                    bg-white/[0.04]
-                    px-2.5 py-2
-                    text-[10px] font-semibold
-                  "
-                >
-                  {socketConn ? (
-                    <>
-                      <Wifi className="h-3.5 w-3.5 text-emerald-400" />
-
-                      <span className="text-emerald-400">
-                        Live
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <WifiOff className="h-3.5 w-3.5 text-rose-400" />
-
-                      <span className="text-rose-400">
-                        Offline
-                      </span>
-                    </>
-                  )}
-                </span>
-
-                {/* Notifications */}
-                <NotificationCenter dark />
-
-                {/* Site */}
-                <Link
-                  to="/"
-                  className="
-                    hidden text-xs font-semibold
-                    text-slate-600
-                    hover:text-white
-                    transition sm:inline
-                  "
-                >
-                  ↗ Site
-                </Link>
-
-                {/* Avatar */}
-                <UserAvatar
-                  user={user}
-                  size="sm"
-                />
-              </div>
+              <p className="truncate text-sm font-bold text-[#172B45] sm:text-[15px] leading-tight">{currentPageTitle}</p>
             </div>
-          </motion.header>
+          </div>
 
-          {/* PAGE */}
-          <div
-            className="
-              relative mx-auto
-              max-w-7xl
-              px-4 py-8 md:px-8
-            "
+          {/* Right side */}
+          <div className="flex items-center gap-2">
+            {/* Date pill */}
+            <span className="hidden lg:inline-flex items-center rounded-md border border-[#E2E8F0] bg-[#F6F7FA] px-2.5 py-1 font-mono text-[11px] font-medium text-[#64748B]">
+              {today}
+            </span>
+
+            {/* Department/semester pill */}
+            {departmentLabel && (
+              <span className="hidden lg:inline-flex items-center rounded-md border border-[#E2E8F0] bg-[#F6F7FA] px-2.5 py-1 font-mono text-[11px] font-medium text-[#475569]">
+                {departmentLabel}
+                {user?.profile?.semester ? ` · Sem ${user.profile.semester}` : ''}
+              </span>
+            )}
+
+            {/* Socket status */}
+            <span
+              title={socketConn ? 'Realtime connected' : 'Realtime disconnected'}
+              className={[
+                'hidden sm:inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-semibold',
+                socketConn
+                  ? 'border-[#B7DFCC] bg-[#EBF5F0] text-[#27845D]'
+                  : 'border-[#EBBDBD] bg-[#FBEFEF] text-[#C74646]',
+              ].join(' ')}
+            >
+              {socketConn ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
+              {socketConn ? 'Live' : 'Offline'}
+            </span>
+
+            <NotificationCenter />
+
+            {/* Profile menu */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setProfileMenuOpen(v => !v)}
+                className="flex items-center gap-2 rounded-md border border-[#E2E8F0] bg-white px-2 py-1.5 text-left transition-colors hover:bg-[#F6F7FA] hover:border-[#CBD5E1]"
+              >
+                <UserAvatar user={user} size="sm" />
+                <div className="hidden md:block text-left">
+                  <p className="text-xs font-semibold text-[#172B45] leading-tight">{fullName}</p>
+                  <p className="text-[11px] capitalize text-[#64748B] leading-tight">{role}</p>
+                </div>
+              </button>
+
+              <AnimatePresence>
+                {profileMenuOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -4, scale: 0.97 }}
+                    transition={{ duration: 0.16, ease: [0.22,1,0.36,1] }}
+                    className="absolute right-0 z-50 mt-1.5 w-52 rounded-lg border border-[#E2E8F0] bg-white py-1"
+                    style={{ boxShadow: 'var(--shadow-prominent)' }}
+                  >
+                    <div className="border-b border-[#E2E8F0] px-3.5 py-2.5">
+                      <p className="truncate text-xs font-bold text-[#172B45]">{fullName}</p>
+                      <p className="truncate font-mono text-[11px] text-[#64748B]">{user?.email}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => { navigate(`/${role}/profile`); setProfileMenuOpen(false); }}
+                      className="flex w-full items-center gap-2 px-3.5 py-2 text-xs font-medium text-[#172B45] hover:bg-[#F6F7FA]"
+                    >
+                      <UserCircle className="h-3.5 w-3.5 text-[#64748B]" />
+                      My Profile
+                    </button>
+                    <Link
+                      to="/"
+                      className="flex w-full items-center gap-2 px-3.5 py-2 text-xs font-medium text-[#172B45] hover:bg-[#F6F7FA]"
+                      onClick={() => setProfileMenuOpen(false)}
+                    >
+                      <ExternalLink className="h-3.5 w-3.5 text-[#64748B]" />
+                      Public Website
+                    </Link>
+                    <div className="my-1 border-t border-[#E2E8F0]" />
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="flex w-full items-center gap-2 px-3.5 py-2 text-xs font-medium text-[#C74646] hover:bg-[#FBEFEF]"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      Sign out
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          </div>
+        </header>
+
+        {/* Page content with entrance animation */}
+        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
+          <motion.div
+            key={location.pathname}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.32, ease: [0.22,1,0.36,1] }}
+            className="mx-auto max-w-7xl"
           >
             <Outlet />
-          </div>
-        </div>
-
-        {/* AI */}
-        <AIAssistant dark />
+          </motion.div>
+        </main>
       </div>
+
+      <AIAssistant />
     </div>
   );
 }

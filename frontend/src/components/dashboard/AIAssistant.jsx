@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Bot, History, MessageCircle, Send, Sparkles, X, Zap } from 'lucide-react';
+import { Bot, History, MessageSquare, Send, X } from 'lucide-react';
 import api from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
 
@@ -11,11 +10,10 @@ const QUICK = [
   { label: 'Attendance summary', message: 'Attendance summary' },
 ];
 
-export function AIAssistant({ dark }) {
-  const [open, setOpen] = useState(false);
+export function AIAssistant() {
   const [panel, setPanel] = useState(false);
-  const [showHistory, setShowHistory] = useState(true);
-  const [sessions, setSessions] = useState([{ id: '1', title: 'Current', messages: [] }]);
+  const [showHistory, setShowHistory] = useState(false);
+  const [sessions, setSessions] = useState([{ id: '1', title: 'Current session', messages: [] }]);
   const [activeId, setActiveId] = useState('1');
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -68,227 +66,201 @@ export function AIAssistant({ dark }) {
 
   function newChat() {
     const id = `${Date.now()}`;
-    setSessions((s) => [{ id, title: 'New chat', messages: [] }, ...s]);
+    setSessions((s) => [{ id, title: `Session ${s.length + 1}`, messages: [] }, ...s]);
     setActiveId(id);
   }
 
-  const shell = dark
-    ? 'border-white/10 bg-slate-900/95 text-slate-100'
-    : 'border-white/60 bg-white/95 text-slate-900';
+  const providerLabel = caps?.providers?.openai
+    ? 'OpenAI Connected'
+    : caps?.providers?.ollama
+      ? 'Ollama Connected'
+      : 'Live Campus Context';
 
   return (
     <>
-      <AnimatePresence>
-        {panel && (
-          <motion.aside
-            initial={{ x: 380, opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            exit={{ x: 380, opacity: 0 }}
-            transition={{ type: 'spring', damping: 28, stiffness: 320 }}
-            className={`fixed bottom-0 right-0 top-0 z-[90] flex w-full max-w-lg flex-col border-l shadow-2xl backdrop-blur-2xl sm:top-16 ${shell}`}
-          >
-            <div
-              className={`flex items-center justify-between border-b px-4 py-3 ${dark ? 'border-white/10' : 'border-slate-100'
-                }`}
-            >
-              <div className="flex items-center gap-2">
-                <Sparkles className="h-5 w-5 text-hub-purple" />
-                <div>
-                  <span className="font-semibold">Campus AI</span>
-                  <p className="text-[10px] text-slate-500">
-                    {caps?.providers?.openai
-                      ? 'OpenAI'
-                      : caps?.providers?.ollama
-                        ? 'Ollama'
-                        : 'Live campus data'}
-                  </p>
-                </div>
+      {panel && (
+        <aside className="fixed bottom-0 right-0 top-0 z-[90] flex w-full max-w-lg flex-col border-l border-[#E2E8F0] bg-white text-[#172B45] shadow-modal sm:top-16">
+          <div className="flex items-center justify-between border-b border-[#E2E8F0] bg-[#172B45] px-4 py-3 text-white">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 items-center justify-center rounded-md bg-[#356B9A]">
+                <Bot className="h-4 w-4 text-white" />
               </div>
-              <div className="flex gap-1">
+              <div>
+                <p className="text-sm font-semibold">Campus Assistant</p>
+                <p className="text-[11px] text-slate-300">{providerLabel}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                title="Toggle sessions"
+                onClick={() => setShowHistory((v) => !v)}
+                className="rounded-md p-1.5 text-slate-300 hover:bg-white/10 hover:text-white"
+              >
+                <History className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="Close assistant"
+                onClick={() => setPanel(false)}
+                className="rounded-md p-1.5 text-slate-300 hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex min-h-0 flex-1">
+            {showHistory && (
+              <div className="w-40 shrink-0 space-y-1 border-r border-[#E2E8F0] bg-[#F8FAFC] p-2.5 text-xs">
                 <button
                   type="button"
-                  title="Toggle sessions"
-                  onClick={() => setShowHistory((v) => !v)}
-                  className="rounded-lg p-2 hover:bg-white/10"
+                  onClick={newChat}
+                  className="w-full rounded-md bg-[#172B45] py-1.5 font-medium text-white hover:bg-[#223B5B]"
                 >
-                  <History className="h-5 w-5" />
+                  + New session
                 </button>
-                <button type="button" onClick={() => setPanel(false)} className="rounded-lg p-2 hover:bg-white/10">
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-            </div>
-
-            <div className="flex min-h-0 flex-1">
-              {showHistory && (
-                <div
-                  className={`w-36 shrink-0 space-y-1 border-r p-2 text-xs ${dark ? 'border-white/10 bg-slate-950/50' : 'border-slate-100 bg-slate-50/80'
+                {sessions.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setActiveId(s.id)}
+                    className={`w-full truncate rounded-md px-2.5 py-1.5 text-left ${
+                      s.id === activeId
+                        ? 'bg-[#EFF4F9] font-semibold text-[#172B45]'
+                        : 'text-[#64748B] hover:bg-white hover:text-[#172B45]'
                     }`}
-                >
+                  >
+                    {s.title}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="flex min-w-0 flex-1 flex-col">
+              <div className="scrollbar-thin flex flex-1 flex-col gap-3 overflow-y-auto p-4">
+                {!active.messages.length && (
+                  <div className="rounded-md border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-xs text-[#64748B]">
+                    Query your live timetable, notices, events, and attendance summary directly from your institutional records.
+                  </div>
+                )}
+
+                {active.messages.map((msg, i) => (
+                  <div
+                    key={`${msg.at}-${i}`}
+                    className={`rounded-lg px-3.5 py-2.5 text-sm leading-relaxed ${
+                      msg.role === 'user'
+                        ? 'ml-8 border border-[#C5D9EB] bg-[#EFF4F9] text-[#172B45]'
+                        : 'mr-4 border border-[#E2E8F0] bg-[#F8FAFC] text-[#172B45]'
+                    }`}
+                  >
+                    <p className="whitespace-pre-wrap">{msg.text}</p>
+
+                    {msg.cards?.length > 0 && (
+                      <div className="mt-2.5 grid gap-2">
+                        {msg.cards.map((c, cardIndex) => (
+                          <div
+                            key={`${c.title || c.type || 'card'}-${cardIndex}`}
+                            className="rounded-md border border-[#E2E8F0] bg-white p-2.5 text-xs"
+                          >
+                            <p className="font-semibold text-[#356B9A]">
+                              {c.title || String(c.type || 'Info').replace(/[-_]/g, ' ').toUpperCase()}
+                            </p>
+                            {c.items?.length > 0 ? (
+                              <ul className="mt-1.5 space-y-1 text-xs text-[#475569]">
+                                {c.items.map((it, j) => {
+                                  const line = it?.line ?? it?.title ?? it?.name ?? JSON.stringify(it);
+                                  const sub = it?.sub ?? it?.subtitle ?? it?.detail ?? it?.description;
+                                  return (
+                                    <li key={j}>
+                                      <span className="font-medium text-[#172B45]">{line}</span>
+                                      {sub && <span className="text-[#64748B]"> · {sub}</span>}
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                            ) : c.summary ? (
+                              <ul className="mt-1.5 space-y-1 text-xs">
+                                {Object.entries(c.summary).map(([key, value]) => (
+                                  <li key={key}>
+                                    <span className="font-medium text-[#172B45]">
+                                      {`${key.replace(/([A-Z])/g, ' $1')}:`}
+                                    </span>{' '}
+                                    <span className="font-mono text-[#64748B]">{String(value)}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <p className="mt-1 text-xs text-[#64748B]">No additional details available.</p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {msg.provider && (
+                      <p className="mt-1.5 font-mono text-[10px] uppercase tracking-wide text-[#64748B]">
+                        Source: {msg.provider}
+                      </p>
+                    )}
+                  </div>
+                ))}
+
+                {loading && <p className="text-xs text-[#64748B]">Retrieving campus records…</p>}
+                <div ref={endRef} />
+              </div>
+
+              <div className="border-t border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                <div className="mb-2.5 flex flex-wrap gap-1.5">
+                  {QUICK.map((q) => (
+                    <button
+                      key={q.label}
+                      type="button"
+                      onClick={() => send(q.message)}
+                      className="rounded border border-[#CBD5E1] bg-white px-2.5 py-1 text-[11px] font-medium text-[#172B45] transition-colors hover:bg-[#EFF4F9] hover:border-[#356B9A]"
+                    >
+                      {q.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && send()}
+                    placeholder="Ask about timetable, notices, events, or attendance…"
+                    className="ent-input flex-1 text-sm"
+                  />
                   <button
                     type="button"
-                    onClick={newChat}
-                    className="w-full rounded-lg bg-hub-purple/20 py-2 font-semibold text-hub-purple"
+                    onClick={() => send()}
+                    disabled={loading}
+                    aria-label="Send message"
+                    className="inline-flex items-center justify-center rounded-md bg-[#172B45] px-3.5 py-2 text-white transition-colors hover:bg-[#223B5B] disabled:opacity-50"
                   >
-                    + New
+                    <Send className="h-4 w-4" />
                   </button>
-                  {sessions.map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => setActiveId(s.id)}
-                      className={`w-full truncate rounded-lg px-2 py-1.5 text-left ${s.id === activeId ? 'bg-white/10 font-semibold' : 'opacity-80 hover:bg-white/5'
-                        }`}
-                    >
-                      {s.title}
-                    </button>
-                  ))}
                 </div>
-              )}
-              <div className="flex min-w-0 flex-1 flex-col">
-                <div className="flex flex-1 flex-col gap-2 overflow-y-auto px-4 py-3">
-                  {!active.messages.length && (
-                    <p className="text-xs text-slate-500">
-                      Answers use your live campus snapshot. Configure <code>OPENAI_API_KEY</code> or{' '}
-                      <code>OLLAMA_BASE_URL</code> on the API for full LLM reasoning.
-                    </p>
-                  )}
-                  {active.messages.map((msg, i) => (
-                    <div
-                      key={`${msg.at}-${i}`}
-                      className={`rounded-2xl px-3 py-2 text-sm leading-relaxed ${msg.role === 'user'
-                        ? dark
-                          ? 'ml-6 bg-hub-blue/20'
-                          : 'ml-6 bg-hub-blue/10'
-                        : dark
-                          ? 'mr-2 bg-white/5'
-                          : 'mr-2 bg-slate-100/80'
-                        }`}
-                    >
-                      <p className="whitespace-pre-wrap">{msg.text}</p>
-                      {msg.cards?.length > 0 && (
-                        <div className="mt-2 grid gap-2">
-                          {msg.cards.map((c, cardIndex) => (
-                            <div
-                              key={`${c.title || c.type || 'card'}-${cardIndex}`}
-                              className={`rounded-xl border px-2 py-2 text-xs ${dark ? 'border-white/10 bg-slate-950/60' : 'border-slate-200 bg-white'
-                                }`}
-                            >
-                              <p className="font-semibold text-hub-teal">
-                                {c.title || String(c.type || 'Info').replace(/[-_]/g, ' ').toUpperCase()}
-                              </p>
-                              {c.items?.length > 0 ? (
-                                <ul className="mt-1 space-y-0.5 text-[11px] opacity-90">
-                                  {c.items.map((it, j) => {
-                                    const line = it?.line ?? it?.title ?? it?.name ?? JSON.stringify(it);
-                                    const sub = it?.sub ?? it?.subtitle ?? it?.detail ?? it?.description;
-                                    return (
-                                      <li key={j}>
-                                        <span className="font-medium">{line}</span>
-                                        {sub && <span className="text-slate-500"> · {sub}</span>}
-                                      </li>
-                                    );
-                                  })}
-                                </ul>
-                              ) : c.summary ? (
-                                <ul className="mt-1 space-y-0.5 text-[11px] opacity-90">
-                                  {Object.entries(c.summary).map(([key, value]) => (
-                                    <li key={key}>
-                                      <span className="font-medium">{`${key.replace(/([A-Z])/g, ' $1')}:`}</span>{' '}
-                                      <span className="text-slate-500">{String(value)}</span>
-                                    </li>
-                                  ))}
-                                </ul>
-                              ) : (
-                                <p className="mt-1 text-[11px] text-slate-500">No additional details available.</p>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                      {msg.provider && (
-                        <p className="mt-1 text-[10px] uppercase tracking-wide text-slate-500">via {msg.provider}</p>
-                      )}
-                    </div>
-                  ))}
-                  {loading && <p className="text-xs text-slate-500">Thinking…</p>}
-                  <div ref={endRef} />
-                </div>
-
-                <div className={`border-t p-3 ${dark ? 'border-white/10' : 'border-slate-100'}`}>
-                  <div className="mb-2 flex flex-wrap gap-1">
-                    {QUICK.map((q) => (
-                      <button
-                        key={q.label}
-                        type="button"
-                        onClick={() => send(q.message)}
-                        className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold ${dark ? 'bg-white/10 text-slate-200' : 'bg-slate-100 text-slate-700'
-                          }`}
-                      >
-                        <Zap className="h-3 w-3" />
-                        {q.label}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="flex gap-2">
-                    <input
-                      value={input}
-                      onChange={(e) => setInput(e.target.value)}
-                      onKeyDown={(e) => e.key === 'Enter' && send()}
-                      placeholder="Ask the assistant…"
-                      className={`flex-1 rounded-xl border px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-hub-purple/40 ${dark ? 'border-white/10 bg-slate-950 text-white' : 'border-slate-200 bg-white'
-                        }`}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => send()}
-                      disabled={loading}
-                      className="rounded-xl bg-gradient-to-r from-hub-blue to-hub-purple px-3 py-2 text-white shadow-lg disabled:opacity-50"
-                    >
-                      <Send className="h-4 w-4" />
-                    </button>
-                  </div>
-                  <p className="mt-2 text-[10px] text-slate-500">
-                    {user?.firstName} · {user?.role}
-                  </p>
-                </div>
+                <p className="mt-2 font-mono text-[10px] text-[#64748B]">
+                  Signed in as {user?.firstName} ({user?.role})
+                </p>
               </div>
             </div>
-          </motion.aside>
-        )}
-      </AnimatePresence>
+          </div>
+        </aside>
+      )}
 
-      <div className="fixed bottom-6 right-6 z-[80] flex flex-col items-end gap-3">
-        <AnimatePresence>
-          {open && !panel && (
-            <motion.button
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
-              exit={{ scale: 0 }}
-              type="button"
-              onClick={() => setPanel(true)}
-              className="flex items-center gap-2 rounded-full border border-white/40 bg-white/90 px-4 py-2 text-sm font-semibold text-slate-800 shadow-xl backdrop-blur dark:border-white/10 dark:bg-slate-900/90 dark:text-white"
-            >
-              <MessageCircle className="h-4 w-4" />
-              Open assistant
-            </motion.button>
-          )}
-        </AnimatePresence>
-        <motion.button
+      {!panel && (
+        <button
           type="button"
-          layout
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
-          onClick={() => {
-            setOpen((v) => !v);
-            if (panel) setPanel(false);
-          }}
-          className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-hub-blue via-hub-purple to-hub-teal text-white shadow-2xl shadow-hub-purple/30"
-          aria-label="AI assistant"
+          onClick={() => setPanel(true)}
+          className="fixed bottom-5 right-5 z-[80] inline-flex items-center gap-2 rounded-md border border-[#223B5B] bg-[#172B45] px-4 py-2.5 text-sm font-medium text-white shadow-elevated transition-colors hover:bg-[#223B5B]"
+          aria-label="Open Campus Assistant"
         >
-          <Bot className="h-7 w-7" />
-        </motion.button>
-      </div>
+          <MessageSquare className="h-4 w-4" />
+          <span className="hidden sm:inline">Campus Assistant</span>
+        </button>
+      )}
     </>
   );
 }

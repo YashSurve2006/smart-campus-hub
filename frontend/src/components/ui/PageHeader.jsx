@@ -1,116 +1,104 @@
-/**
- * PageHeader v2 — with Global Back Navigation System
- *
- * New features:
- * - Smart back button (useNavigate(-1) with glassmorphism styling)
- * - Animated ChevronLeft with hover translateX
- * - Breadcrumb shows current path context
- * - Title uses gradient text on key pages
- * - Larger, bolder heading hierarchy
- * - Support for `showBack` prop to control visibility
- */
-import { motion } from 'framer-motion';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { ChevronLeft } from 'lucide-react';
-import { fadeUp } from '../../utils/animations';
 
 const BADGE_COLORS = {
-  blue:    'border-blue-500/25 bg-blue-500/[0.10] text-blue-300',
-  indigo:  'border-indigo-500/25 bg-indigo-500/[0.10] text-indigo-300',
-  violet:  'border-violet-500/25 bg-violet-500/[0.10] text-violet-300',
-  cyan:    'border-cyan-500/25 bg-cyan-500/[0.10] text-cyan-300',
-  emerald: 'border-emerald-500/25 bg-emerald-500/[0.10] text-emerald-300',
-  amber:   'border-amber-500/25 bg-amber-500/[0.10] text-amber-300',
-  rose:    'border-rose-500/25 bg-rose-500/[0.10] text-rose-300',
+  blue:    'border-[#C5D9EB] bg-[#EAF3FB] text-[#356B9A]',
+  indigo:  'border-[#C0C4E8] bg-[#F0F0FC] text-[#5965B8]',
+  teal:    'border-[#A8D9D5] bg-[#EAF6F4] text-[#279B91]',
+  violet:  'border-[#C8BCE0] bg-[#F3EFFA] text-[#8067B8]',
+  cyan:    'border-[#A8D9D5] bg-[#EAF6F4] text-[#279B91]',
+  emerald: 'border-[#B7DFCC] bg-[#EBF5F0] text-[#27845D]',
+  amber:   'border-[#F0D9A8] bg-[#FDF6E9] text-[#9A6B16]',
+  rose:    'border-[#EBBDBD] bg-[#FBEFEF] text-[#C74646]',
 };
 
-/* ── Back button component ── */
 function BackButton({ label = 'Back' }) {
   const navigate = useNavigate();
   const location = useLocation();
 
-  /* Don't show back if this is a root portal page (e.g. /student/dashboard) */
   const pathParts = location.pathname.replace(/\/$/, '').split('/').filter(Boolean);
-  if (pathParts.length <= 2) return null; // /role/dashboard — no back needed
+  if (pathParts.length <= 2) return null;
 
   return (
-    <motion.button
+    <button
       type="button"
       onClick={() => navigate(-1)}
-      className="back-btn group mb-4 inline-flex"
-      whileHover={{ x: -2 }}
-      whileTap={{ scale: 0.97 }}
+      className="back-btn mb-3"
       aria-label="Go back"
     >
-      <ChevronLeft className="h-3.5 w-3.5 transition-transform duration-200 group-hover:-translate-x-0.5" />
+      <ChevronLeft className="h-3.5 w-3.5" />
       {label}
-    </motion.button>
+    </button>
   );
 }
 
 export function PageHeader({
   breadcrumb,
+  eyebrow,
   title,
   subtitle,
+  description,
   actions,
   badges = [],
   badge,
+  accent = 'blue',
   className = '',
   showBack = true,
   backLabel = 'Back',
-  gradient = true, // gradient title text
 }) {
+  const crumbText = breadcrumb || eyebrow;
+  const subText = subtitle || description;
   const allBadges = badge ? [badge, ...badges] : badges;
+  const accentColors = {
+    blue:   '#356B9A',
+    indigo: '#5965B8',
+    teal:   '#279B91',
+    violet: '#8067B8',
+    amber:  '#D69E36',
+    navy:   '#172B45',
+  };
+  const stripeColor = accentColors[accent] || accentColors.blue;
 
   return (
-    <motion.div {...fadeUp(0)} className={`space-y-0 ${className}`}>
-      {/* Back button */}
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+      className={`relative border-b border-[#E2E8F0] pb-5 ${className}`}
+    >
       {showBack && <BackButton label={backLabel} />}
 
       <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-        {/* Left: title block */}
-        <div className="relative">
-          {/* Ambient halo */}
-          <div className="pointer-events-none absolute -left-6 -top-6 h-24 w-52 rounded-full bg-indigo-500/[0.07] blur-3xl" />
-
-          {breadcrumb && (
-            <p className="relative text-[11px] font-bold uppercase tracking-[0.15em] text-slate-600 mb-1.5">
-              {breadcrumb}
-            </p>
+        <div className="min-w-0">
+          {crumbText && (
+            <div className="mb-1.5 flex items-center gap-2">
+              <span
+                className="inline-block h-2 w-2 rounded-full"
+                style={{ backgroundColor: stripeColor }}
+              />
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                {crumbText}
+              </p>
+            </div>
           )}
-
-          <h1
-            className={[
-              'relative font-black tracking-tight leading-none',
-              breadcrumb ? 'text-[2.25rem]' : 'text-[2.25rem]',
-              gradient
-                ? 'bg-gradient-to-r from-white via-slate-200 to-slate-400 bg-clip-text text-transparent'
-                : 'text-white',
-            ].join(' ')}
-          >
-            {title}
-          </h1>
-
-          {subtitle && (
-            <p className="relative mt-2 max-w-xl text-sm text-slate-500 leading-relaxed">
-              {subtitle}
+          <h1 className="page-title">{title}</h1>
+          {subText && (
+            <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[#64748B]">
+              {subText}
             </p>
           )}
         </div>
 
-        {/* Right: badges + actions */}
         {(allBadges.length > 0 || actions) && (
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
             {allBadges.map((b, i) => {
               const colorClass = BADGE_COLORS[b.color] || BADGE_COLORS.indigo;
               const Icon = b.icon;
               return (
                 <div
                   key={i}
-                  className={[
-                    'flex items-center gap-2 rounded-xl border px-3 py-2 backdrop-blur text-xs font-semibold',
-                    colorClass,
-                  ].join(' ')}
+                  className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-semibold ${colorClass}`}
                 >
                   {Icon && <Icon className="h-3.5 w-3.5" />}
                   {b.label}

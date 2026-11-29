@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import { toast } from 'react-toastify';
 import { Calendar, MapPin, Plus, Star, Trash2, Users } from 'lucide-react';
 import api from '../../services/api';
@@ -10,6 +9,7 @@ import { Button } from '../../components/ui/Button';
 import { Modal } from '../../components/ui/Modal';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Skeleton } from '../../components/ui/Skeleton';
+import { PageHeader } from '../../components/ui/PageHeader';
 
 export default function EventsPage() {
   const user = useAuthStore((s) => s.user);
@@ -34,7 +34,7 @@ export default function EventsPage() {
   const [tab, setTab] = useState('upcoming');
   const [pendingEventId, setPendingEventId] = useState(null);
   const [creating, setCreating] = useState(false);
-  const isDark = role === 'admin';
+
   const prefix = role === 'admin' ? '/admin' : role === 'faculty' ? '/faculty' : '/student';
   const apiBase = import.meta.env.VITE_API_BASE || '';
 
@@ -75,7 +75,7 @@ export default function EventsPage() {
     try {
       setPendingEventId(id);
       await api.post(`/events/${id}/register`);
-      toast.success('Registered!');
+      toast.success('Registered for event');
       load();
     } catch (e) {
       toast.error(e.response?.data?.message || 'Registration failed');
@@ -102,7 +102,7 @@ export default function EventsPage() {
     try {
       setPendingEventId(id);
       await api.delete(`/events/${id}`);
-      toast.success('Deleted');
+      toast.success('Event deleted');
       load();
     } catch (e) {
       toast.error(e.response?.data?.message || 'Delete failed');
@@ -167,133 +167,194 @@ export default function EventsPage() {
       <div className="space-y-4">
         <Skeleton className="h-10 w-64" />
         <div className="grid gap-4 md:grid-cols-2">
-          <Skeleton className="h-40" />
-          <Skeleton className="h-40" />
+          <Skeleton className="h-44" />
+          <Skeleton className="h-44" />
         </div>
+        <Skeleton className="h-28" />
       </div>
     );
   }
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-3xl font-bold text-slate-900 dark:text-white">Campus events</h1>
-          <p className="text-slate-600 dark:text-slate-400">
-            Featured banners, registrations, and realtime reminders.
-          </p>
-        </div>
-        {(role === 'faculty' || role === 'admin') && (
-          <Button onClick={() => setCreateOpen(true)}>
-            <Plus className="h-4 w-4" />
-            New event
-          </Button>
-        )}
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Campus Calendar & Registrations"
+        title="Campus Events"
+        description="Official academic seminars, cultural schedules, registrations, and realtime event notices."
+        actions={
+          (role === 'faculty' || role === 'admin') && (
+            <Button onClick={() => setCreateOpen(true)}>
+              <Plus className="h-4 w-4" />
+              New Event
+            </Button>
+          )
+        }
+      />
 
-      <div className="flex flex-wrap gap-2">
+      {/* Status Filter Tabs */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-[#E2E8F0] pb-3">
         {[
           { id: 'upcoming', label: 'Upcoming' },
-          { id: 'live', label: 'Live' },
-          { id: 'past', label: 'Past' },
-        ].map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setTab(t.id)}
-            className={`rounded-full px-4 py-1.5 text-xs font-bold uppercase tracking-wide transition ${tab === t.id
-                ? 'bg-slate-900 text-white shadow-md dark:bg-white dark:text-slate-900'
-                : 'border border-slate-200 bg-white/80 text-slate-600 dark:border-white/10 dark:bg-slate-900/50 dark:text-slate-300'
+          { id: 'live', label: 'Live Now' },
+          { id: 'past', label: 'Past Events' },
+        ].map((t) => {
+          const active = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={`rounded px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                active
+                  ? 'bg-[#172B45] text-white'
+                  : 'border border-[#E2E8F0] bg-white text-[#64748B] hover:border-[#CBD5E1] hover:text-[#172B45]'
               }`}
-          >
-            {t.label}
-          </button>
-        ))}
+            >
+              {t.label}
+            </button>
+          );
+        })}
       </div>
 
+      {/* Featured Events */}
       {featured.length > 0 && (
-        <div className="grid gap-4 lg:grid-cols-2">
-          {featured.map((ev, i) => (
-            <motion.div
-              key={ev.id}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.05 }}
-            >
-              <GlassCard
-                className={`relative overflow-hidden p-0 dark:border-white/10 dark:bg-slate-900/60 ${ev.banner_url ? '' : ''
-                  }`}
-              >
+        <section className="space-y-3">
+          <h2 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+            Featured Events
+          </h2>
+          <div className="grid gap-4 lg:grid-cols-2">
+            {featured.map((ev) => (
+              <GlassCard key={ev.id} className="overflow-hidden p-0">
                 {ev.banner_url && (
                   <div
-                    className="h-32 w-full bg-cover bg-center"
+                    className="h-36 w-full border-b border-[#E2E8F0] bg-[#F8FAFC] bg-cover bg-center"
                     style={{ backgroundImage: `url(${resolveAssetUrl(ev.banner_url)})` }}
                   />
                 )}
                 <div className="p-5">
-                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-amber-600">
-                    <Star className="h-3.5 w-3.5" />
-                    Featured
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1 rounded border border-[#D69E36]/30 bg-[#D69E36]/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#9A6E14]">
+                      <Star className="h-3 w-3" />
+                      Featured
+                    </span>
+                    <span className="font-mono text-[11px] uppercase text-[#64748B]">
+                      {ev.category}
+                    </span>
                   </div>
-                  <Link to={`${prefix}/events/${ev.id}`} className="mt-2 block">
-                    <h2 className="text-lg font-semibold text-slate-900 hover:text-hub-purple dark:text-white dark:hover:text-hub-teal">
+                  <Link to={`${prefix}/events/${ev.id}`} className="mt-2.5 block">
+                    <h3 className="text-lg font-semibold text-[#172B45] hover:text-[#356B9A]">
                       {ev.title}
-                    </h2>
+                    </h3>
                   </Link>
-                  <p className="mt-1 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
-                    <Calendar className="h-4 w-4" />
-                    {new Date(ev.starts_at).toLocaleString()}
-                  </p>
-                  <p className="mt-1 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
-                    <MapPin className="h-4 w-4" />
-                    {ev.location}
-                  </p>
-                  {(role === 'student' || role === 'faculty') && (
-                    <Button
-                      className="mt-4 w-full sm:w-auto"
-                      variant="ghost"
-                      onClick={() => register(ev.id)}
-                      disabled={pendingEventId === ev.id}
+                  <div className="mt-2 space-y-1 text-sm text-[#64748B]">
+                    <p className="flex items-center gap-2">
+                      <Calendar className="h-4 w-4 text-[#356B9A]" />
+                      <span className="font-mono text-xs">{new Date(ev.starts_at).toLocaleString()}</span>
+                    </p>
+                    <p className="flex items-center gap-2">
+                      <MapPin className="h-4 w-4 text-[#356B9A]" />
+                      <span>{ev.location}</span>
+                    </p>
+                  </div>
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                    <Link
+                      to={`${prefix}/events/${ev.id}`}
+                      className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-xs font-semibold text-[#172B45] hover:bg-white"
                     >
-                      <Users className="h-4 w-4" />
-                      Register
-                    </Button>
-                  )}
-                </div>
-              </GlassCard>
-            </motion.div>
-          ))}
-        </div>
-      )}
-
-      {events.length === 0 ? (
-        <EmptyState
-          title="No upcoming events"
-          description="When faculty or admins publish events, they will appear here with live notifications."
-        />
-      ) : (
-        <div className="space-y-3">
-          {events.map((ev) => (
-            <GlassCard key={ev.id} className="p-4 dark:border-white/10 dark:bg-slate-900/50">
-              <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                <div>
-                  <p className="text-xs font-semibold uppercase text-hub-teal">{ev.category}</p>
-                  <Link to={`${prefix}/events/${ev.id}`} className="text-lg font-semibold text-slate-900 hover:text-hub-purple dark:text-white dark:hover:text-hub-teal">
-                    {ev.title}
-                  </Link>
-                  <p className="text-sm text-slate-600 dark:text-slate-400">{ev.description?.slice(0, 160)}…</p>
-                  <p className="mt-2 text-xs text-slate-500">
-                    {new Date(ev.starts_at).toLocaleString()} · {ev.location} ·{' '}
-                    {ev.registration_count ?? 0} registered
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {(role === 'student' || role === 'faculty') && (
-                    <>
-                      <Button variant="ghost" onClick={() => register(ev.id)} disabled={pendingEventId === ev.id}>
+                      View Details
+                    </Link>
+                    {(role === 'student' || role === 'faculty') && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => register(ev.id)}
+                        disabled={pendingEventId === ev.id}
+                      >
+                        <Users className="h-3.5 w-3.5" />
                         Register
                       </Button>
-                      <Button variant="ghost" onClick={() => unregister(ev.id)} disabled={pendingEventId === ev.id}>
+                    )}
+                  </div>
+                </div>
+              </GlassCard>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Event Directory */}
+      <section className="space-y-3">
+        <h2 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+          Event Directory ({events.length})
+        </h2>
+
+        {events.length === 0 ? (
+          <EmptyState
+            title={`No ${tab} events found`}
+            description="When faculty or administrators schedule campus events, they will appear in this register."
+          />
+        ) : (
+          <div className="divide-y divide-[#E2E8F0] rounded-md border border-[#E2E8F0] bg-white">
+            {events.map((ev) => (
+              <div
+                key={ev.id}
+                className="flex flex-col gap-4 p-4 sm:p-5 md:flex-row md:items-center md:justify-between"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#356B9A]">
+                      {ev.category}
+                    </span>
+                    <span className="font-mono text-xs text-[#64748B]">
+                      {new Date(ev.starts_at).toLocaleString()}
+                    </span>
+                  </div>
+                  <Link
+                    to={`${prefix}/events/${ev.id}`}
+                    className="mt-1.5 block text-base font-semibold text-[#172B45] hover:text-[#356B9A]"
+                  >
+                    {ev.title}
+                  </Link>
+                  {ev.description && (
+                    <p className="mt-1 line-clamp-2 text-sm text-[#64748B]">
+                      {ev.description}
+                    </p>
+                  )}
+                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#64748B]">
+                    <span className="inline-flex items-center gap-1">
+                      <MapPin className="h-3.5 w-3.5" />
+                      {ev.location}
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                      <Users className="h-3.5 w-3.5" />
+                      {ev.registration_count ?? 0} registered
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <Link
+                    to={`${prefix}/events/${ev.id}`}
+                    className="rounded border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-semibold text-[#172B45] hover:bg-[#F8FAFC]"
+                  >
+                    Details
+                  </Link>
+                  {(role === 'student' || role === 'faculty') && (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => register(ev.id)}
+                        disabled={pendingEventId === ev.id}
+                      >
+                        Register
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => unregister(ev.id)}
+                        disabled={pendingEventId === ev.id}
+                      >
                         Unregister
                       </Button>
                     </>
@@ -303,67 +364,74 @@ export default function EventsPage() {
                       type="button"
                       onClick={() => removeEvent(ev.id)}
                       disabled={pendingEventId === ev.id}
-                      className="rounded-xl border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-600 dark:border-rose-900/50 dark:text-rose-400"
+                      className="inline-flex items-center gap-1 rounded border border-[#C74646]/30 bg-white px-3 py-1.5 text-xs font-semibold text-[#C74646] transition-colors hover:bg-[#C74646]/10 disabled:opacity-50"
                     >
-                      <Trash2 className="mr-1 inline h-4 w-4" />
+                      <Trash2 className="h-3.5 w-3.5" />
                       Delete
                     </button>
                   )}
                 </div>
               </div>
-            </GlassCard>
-          ))}
-        </div>
-      )}
+            ))}
+          </div>
+        )}
+      </section>
 
       <Modal
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        title="Create campus event"
-        dark={isDark}
+        title="Publish Campus Event"
         size="lg"
       >
-        <form className="space-y-3" onSubmit={submitCreate}>
+        <form className="space-y-4" onSubmit={submitCreate}>
           <div>
-            <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">Title</label>
+            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+              Event Title
+            </label>
             <input
               required
               value={form.title}
               onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-white/10 dark:bg-slate-950 dark:text-white"
+              placeholder="e.g. Annual Technical Symposium"
             />
           </div>
+
           <div>
-            <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">Description</label>
+            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+              Description
+            </label>
             <textarea
               required
               rows={3}
               value={form.description}
               onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-white/10 dark:bg-slate-950 dark:text-white"
+              placeholder="Outline agenda, speakers, or participation instructions"
             />
           </div>
+
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="text-xs font-semibold">Category</label>
+              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+                Category
+              </label>
               <select
                 value={form.category}
                 onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-white/10 dark:bg-slate-950 dark:text-white"
               >
                 {['general', 'academic', 'cultural', 'sports', 'career'].map((c) => (
                   <option key={c} value={c}>
-                    {c}
+                    {c.charAt(0).toUpperCase() + c.slice(1)}
                   </option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="text-xs font-semibold">Audience</label>
+              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+                Target Audience
+              </label>
               <select
                 value={form.targetRole}
                 onChange={(e) => setForm((f) => ({ ...f, targetRole: e.target.value }))}
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-white/10 dark:bg-slate-950 dark:text-white"
               >
                 <option value="all">Everyone</option>
                 <option value="student">Students</option>
@@ -371,46 +439,55 @@ export default function EventsPage() {
               </select>
             </div>
           </div>
+
           <div>
-            <label className="text-xs font-semibold">Location</label>
+            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+              Location / Venue
+            </label>
             <input
               required
               value={form.location}
               onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))}
-              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-white/10 dark:bg-slate-950 dark:text-white"
+              placeholder="e.g. Main Auditorium, Block A"
             />
           </div>
+
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="text-xs font-semibold">Starts</label>
+              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+                Starts At
+              </label>
               <input
                 type="datetime-local"
                 required
                 value={form.startsAt}
                 onChange={(e) => setForm((f) => ({ ...f, startsAt: e.target.value }))}
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-white/10 dark:bg-slate-950 dark:text-white"
               />
             </div>
             <div>
-              <label className="text-xs font-semibold">Ends</label>
+              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+                Ends At
+              </label>
               <input
                 type="datetime-local"
                 required
                 value={form.endsAt}
                 onChange={(e) => setForm((f) => ({ ...f, endsAt: e.target.value }))}
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-white/10 dark:bg-slate-950 dark:text-white"
               />
             </div>
           </div>
+
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="text-xs font-semibold">Max attendees (optional)</label>
+              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+                Max Attendees <span className="font-normal normal-case">(optional)</span>
+              </label>
               <input
                 type="number"
                 min={1}
                 value={form.maxAttendees}
                 onChange={(e) => setForm((f) => ({ ...f, maxAttendees: e.target.value }))}
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-white/10 dark:bg-slate-950 dark:text-white"
+                className="font-mono"
               />
             </div>
             <div className="flex items-center gap-2 pt-6">
@@ -420,23 +497,31 @@ export default function EventsPage() {
                 checked={form.isFeatured}
                 onChange={(e) => setForm((f) => ({ ...f, isFeatured: e.target.checked }))}
               />
-              <label htmlFor="feat" className="text-sm">
-                Featured banner
+              <label htmlFor="feat" className="text-sm font-medium text-[#172B45]">
+                Mark as featured banner
               </label>
             </div>
           </div>
+
           <div>
-            <label className="text-xs font-semibold">Banner image (PNG/JPG/WebP)</label>
+            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+              Banner Image (PNG, JPG, WebP)
+            </label>
             <input
               type="file"
               accept="image/png,image/jpeg,image/webp"
               onChange={(e) => setBannerFile(e.target.files?.[0] || null)}
-              className="mt-1 w-full text-sm"
             />
           </div>
-          <Button type="submit" className="w-full sm:w-auto" disabled={creating}>
-            {creating ? 'Publishing...' : 'Publish event'}
-          </Button>
+
+          <div className="flex justify-end gap-2 border-t border-[#E2E8F0] pt-4">
+            <Button type="button" variant="secondary" onClick={() => setCreateOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={creating}>
+              {creating ? 'Publishing...' : 'Publish Event'}
+            </Button>
+          </div>
         </form>
       </Modal>
     </div>
